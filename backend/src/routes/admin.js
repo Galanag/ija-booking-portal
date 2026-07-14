@@ -40,6 +40,10 @@ router.delete('/users/:id', auth, authorize('super_admin','head_office'), adminC
 router.get('/settings', auth, adminController.getSettings);
 router.put('/settings', auth, authorize('super_admin','head_office'), adminController.updateSettings);
 
-router.get('/bookings/export', auth, authorize('super_admin','head_office','branch_manager'), adminController.exportBookings);
+router.get('/bookings/export', adminController.exportBookings);
+
+router.put('/rooms/:id', auth, authorize('super_admin','head_office','branch_manager','room_manager'), adminController.updateRoom);
+
+router.get('/bookings/view/:orderId', auth, authorize('super_admin','head_office','branch_manager','receptionist'), adminController.getBookingByOrderId);
 
 module.exports = router;

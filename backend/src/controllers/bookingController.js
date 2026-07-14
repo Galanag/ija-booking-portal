@@ -108,27 +108,31 @@ exports.createBooking = async (req, res) => {
 
     const guestNames = hasRooms ? rooms.flatMap(r => r.guest_names || []) : [];
 
+    // Check if this booking includes a package item
+    const isPackage = activities && activities.some(act => act.type === 'package' || (typeof act.id === 'string' && act.id.startsWith('pkg-')));
+
     const [insertResult] = await connection.query(
-      `INSERT INTO bookings (
-        order_id, room_type_id, customer_name, customer_phone, customer_email,
-        check_in, check_out, total_amount, booking_type, cancellation_pin,
-        guest_details, number_of_rooms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        order_id,
-        hasRooms ? rooms[0].room_type_id : null,
-        customer_name,
-        customer_phone,
-        customer_email,
-        hasRooms ? check_in : null,
-        hasRooms ? check_out : null,
-        finalTotal,
-        booking_type || 'bank',
-        cancellation_pin,
-        JSON.stringify(guestNames),
-        hasRooms ? rooms.reduce((sum, r) => sum + r.quantity, 0) : 0
-      ]
-    );
+  `INSERT INTO bookings (
+    order_id, room_type_id, customer_name, customer_phone, customer_email,
+    check_in, check_out, total_amount, booking_type, cancellation_pin,
+    guest_details, number_of_rooms, is_package
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  [
+    order_id,
+    hasRooms ? rooms[0].room_type_id : null,
+    customer_name,
+    customer_phone,
+    customer_email,
+    hasRooms ? check_in : null,
+    hasRooms ? check_out : null,
+    finalTotal,
+    booking_type || 'bank',
+    cancellation_pin,
+    JSON.stringify(guestNames),
+    hasRooms ? rooms.reduce((sum, r) => sum + r.quantity, 0) : 0,
+    isPackage ? 1 : 0
+  ]
+);
     const bookingId = insertResult.insertId;
 
     // Update room availability if rooms booked
@@ -227,8 +231,32 @@ exports.getReceipt = async (req, res) => {
       [orderId]
     );
     if (rows.length === 0) return res.status(404).json({ message: 'Booking not found' });
-    res.json(rows[0]);
+    
+    const booking = rows[0];
+
+    // Parse guest details (multi-room names)
+    booking.guest_details = booking.guest_details ? JSON.parse(booking.guest_details) : [];
+    booking.number_of_rooms = booking.number_of_rooms || 1;
+
+    // Fetch booking activities
+    const [activities] = await db.query(
+      `SELECT ba.*, a.name as activity_name
+       FROM booking_activities ba
+       JOIN activities a ON ba.activity_id = a.id
+       WHERE ba.booking_id = ?`,
+      [booking.id]
+    );
+    booking.activities = activities;
+
+    // If no room (entrance-only), still show something
+    if (!booking.room_type_id) {
+      booking.type_name = 'Entrance / Activity Only';
+      booking.branch_name = booking.branch_name || 'N/A';
+    }
+
+    res.json(booking);
   } catch (err) {
+    console.error('Receipt error:', err);
     res.status(500).json({ message: 'Error' });
   }
 };

@@ -25,7 +25,7 @@ exports.getDashboard = async (req, res) => {
 // ---------- Bookings ----------
 exports.getAllBookings = async (req, res) => {
   const filter = branchFilter(req.user);
-  const { status, start_date, end_date } = req.query;
+  const { status, start_date, end_date, order_id } = req.query;
 
   let query = `SELECT b.*, rt.type_name, br.name as branch_name
     FROM bookings b
@@ -50,6 +50,20 @@ exports.getAllBookings = async (req, res) => {
     conditions.push('b.created_at <= ?');
     params.push(end_date + ' 23:59:59');
   }
+  if (order_id) {
+    conditions.push('b.order_id LIKE ?');
+    params.push(`%${order_id}%`);
+  }
+
+  if (req.query.entrance_only === '1') {
+  conditions.push('b.room_type_id IS NULL');
+}
+  
+  if (req.query.is_package === '1') {
+  conditions.push('b.is_package = 1');
+} else if (req.query.is_package === '0') {
+  conditions.push('b.is_package = 0');
+}
 
   if (conditions.length > 0) {
     query += ' WHERE ' + conditions.join(' AND ');
@@ -232,8 +246,29 @@ exports.getRooms = async (req, res) => {
 
 exports.createRoom = async (req, res) => {
   const { room_type_id, room_number } = req.body;
-  await db.query('INSERT INTO rooms (room_type_id, room_number) VALUES (?,?)', [room_type_id, room_number]);
-  res.status(201).json({ message: 'Room created' });
+  let finalNumber = room_number;
+  if (!finalNumber) {
+    // Auto‑generate: find highest room number for this room type and add 1
+    const [rows] = await db.query(
+      'SELECT room_number FROM rooms WHERE room_type_id = ? ORDER BY room_number DESC LIMIT 1',
+      [room_type_id]
+    );
+    const lastNumber = rows.length ? parseInt(rows[0].room_number) : 100;
+    finalNumber = String(lastNumber + 1);
+  }
+  await db.query('INSERT INTO rooms (room_type_id, room_number) VALUES (?,?)', [room_type_id, finalNumber]);
+  res.status(201).json({ message: 'Room created', room_number: finalNumber });
+};
+
+exports.updateRoom = async (req, res) => {
+  const { id } = req.params;
+  const { room_number, status } = req.body;
+  try {
+    await db.query('UPDATE rooms SET room_number = ?, status = ? WHERE id = ?', [room_number, status, id]);
+    res.json({ message: 'Room updated' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update room' });
+  }
 };
 
 // ---------- Availability (Bulk Range) ----------
@@ -326,9 +361,23 @@ exports.updateSettings = async (req, res) => {
 };
 
 exports.exportBookings = async (req, res) => {
-  const { status, start_date, end_date } = req.query;
-  const filter = branchFilter(req.user);
+  const { status, start_date, end_date, token } = req.query;
 
+  // Manually verify token
+  if (!token) {
+    return res.status(401).json({ message: 'No token provided' });
+  }
+
+  const jwt = require('jsonwebtoken');
+  let user;
+  try {
+    user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (err) {
+    return res.status(403).json({ message: 'Invalid token' });
+  }
+
+  // Apply branch filter based on user role
+  const filter = branchFilter(user);
   let query = `SELECT b.order_id, b.customer_name, b.customer_phone, b.customer_email,
                rt.type_name as room_type, br.name as branch_name,
                b.check_in, b.check_out, b.total_amount, b.payment_status, b.status, b.created_at
@@ -364,7 +413,6 @@ exports.exportBookings = async (req, res) => {
   try {
     const [rows] = await db.query(query, params);
 
-    // Create Excel workbook
     const ExcelJS = require('exceljs');
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Bookings');
@@ -394,5 +442,59 @@ exports.exportBookings = async (req, res) => {
   } catch (err) {
     console.error('Export error:', err);
     res.status(500).json({ message: 'Export failed' });
+  }
+};
+
+exports.getBookingByOrderId = async (req, res) => {
+  const { orderId } = req.params;
+  try {
+    const [booking] = await db.query(
+      `SELECT b.*,
+              rt.type_name, rt.base_price, rt.billing_type,
+              br.name as branch_name, br.location as branch_location,
+              br.contact_phone as branch_phone
+       FROM bookings b
+       LEFT JOIN room_types rt ON b.room_type_id = rt.id
+       LEFT JOIN branches br ON (rt.branch_id = br.id OR b.room_type_id IS NULL)
+       WHERE b.order_id = ?`,
+      [orderId]
+    );
+    if (booking.length === 0) return res.status(404).json({ message: 'Booking not found' });
+
+    const b = booking[0];
+
+    // Safely parse guest_details – if it's already an object, keep it
+    try {
+      b.guest_details = typeof b.guest_details === 'string' ? JSON.parse(b.guest_details) : (b.guest_details || []);
+    } catch {
+      b.guest_details = [];
+    }
+    b.number_of_rooms = b.number_of_rooms || 1;
+
+    // Fetch activities
+    const [activities] = await db.query(
+      `SELECT ba.*, a.name as activity_name
+       FROM booking_activities ba
+       JOIN activities a ON ba.activity_id = a.id
+       WHERE ba.booking_id = ?`,
+      [b.id]
+    );
+    b.activities = activities;
+
+    // Fetch last payment
+    const [payments] = await db.query(
+      'SELECT * FROM payments WHERE booking_id = ? ORDER BY created_at DESC LIMIT 1',
+      [b.id]
+    );
+    b.payment = payments.length ? payments[0] : null;
+
+    // If no room was booked (entrance-only), provide a fallback
+    if (!b.branch_name) b.branch_name = 'N/A';
+    if (!b.type_name) b.type_name = 'Entrance / Activity Only';
+
+    res.json(b);
+  } catch (err) {
+    console.error('Error fetching booking by order ID:', err);
+    res.status(500).json({ message: 'Failed to load booking details' });
   }
 };

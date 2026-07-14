@@ -48,8 +48,7 @@ exports.getRoomTypeById = async (req, res) => {
     const [rows] = await db.query('SELECT * FROM room_types WHERE id = ?', [id]);
     if (rows.length === 0) return res.status(404).json({ message: 'Room type not found' });
     const roomType = rows[0];
-    roomType.image_urls = roomType.image_urls ? JSON.parse(roomType.image_urls) : [];
-
+    roomType.image_urls = roomType.image_urls ? (typeof roomType.image_urls === 'string' ? JSON.parse(roomType.image_urls) : roomType.image_urls) : [];
     // Fetch amenities
     const [amenities] = await db.query(
       `SELECT a.id, a.name, a.icon_class FROM amenities a
@@ -58,7 +57,6 @@ exports.getRoomTypeById = async (req, res) => {
       [id]
     );
     roomType.amenities = amenities;
-
     res.json(roomType);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
