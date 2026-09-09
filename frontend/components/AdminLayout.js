@@ -26,6 +26,8 @@ export default function AdminLayout({ children }) {
         <nav className="flex-1 space-y-1">
           <Link href="/admin" className={`block py-2 px-3 rounded ${isActive('/admin')}`}>Dashboard</Link>
           <Link href="/admin/bookings" className={`block py-2 px-3 rounded ${isActive('/admin/bookings')}`}>Bookings</Link>
+          <Link href="/admin/inventory" className={`block py-2 px-3 rounded ${isActive('/admin/inventory')}`}>Inventory</Link>
+          <Link href="/admin/export" className={`block py-2 px-3 rounded ${isActive('/admin/export')}`}>Export</Link>
           <Link href="/admin/rooms" className={`block py-2 px-3 rounded ${isActive('/admin/rooms')}`}>Rooms</Link>
           <Link href="/admin/food" className={`block py-2 px-3 rounded ${isActive('/admin/food')}`}>Food</Link>
           <Link href="/admin/feedback" className={`block py-2 px-3 rounded ${isActive('/admin/feedback')}`}>Feedback</Link>
@@ -35,6 +37,7 @@ export default function AdminLayout({ children }) {
           <Link href="/admin/packages" className={`block py-2 px-3 rounded ${isActive('/admin/packages')}`}>Packages</Link>
           <Link href="/admin/package-orders" className={`block py-2 px-3 rounded ${isActive('/admin/package-orders')}`}>Package Orders</Link>
           <Link href="/admin/entrance-orders" className={`block py-2 px-3 rounded ${isActive('/admin/entrance-orders')}`}>Entrance Orders</Link>
+          <Link href="/admin/chatbot" className={`block py-2 px-3 rounded ${isActive('/admin/chatbot')}`}>Chatbot</Link>
         </nav>
         <div className="mt-auto">
           {user && <p className="text-sm mb-2">{user.name} ({user.role})</p>}
@@ -59,6 +62,8 @@ export default function AdminLayout({ children }) {
               <nav className="space-y-1">
                 <Link href="/admin" className={`block py-2 px-3 rounded ${isActive('/admin')}`} onClick={() => setSidebarOpen(false)}>Dashboard</Link>
                 <Link href="/admin/bookings" className={`block py-2 px-3 rounded ${isActive('/admin/bookings')}`} onClick={() => setSidebarOpen(false)}>Bookings</Link>
+                <Link href="/admin/inventory" className={`block py-2 px-3 rounded ${isActive('/admin/inventory')}`} onClick={() => setSidebarOpen(false)}>Inventory</Link>
+                <Link href="/admin/export" className={`block py-2 px-3 rounded ${isActive('/admin/export')}`} onClick={() => setSidebarOpen(false)}>Export</Link>
                 <Link href="/admin/rooms" className={`block py-2 px-3 rounded ${isActive('/admin/rooms')}`} onClick={() => setSidebarOpen(false)}>Rooms</Link>
                 <Link href="/admin/food" className={`block py-2 px-3 rounded ${isActive('/admin/food')}`} onClick={() => setSidebarOpen(false)}>Food</Link>
                 <Link href="/admin/feedback" className={`block py-2 px-3 rounded ${isActive('/admin/feedback')}`} onClick={() => setSidebarOpen(false)}>Feedback</Link>
@@ -68,6 +73,7 @@ export default function AdminLayout({ children }) {
                 <Link href="/admin/packages" className={`block py-2 px-3 rounded ${isActive('/admin/packages')}`}>Packages</Link>
                 <Link href="/admin/package-orders" className={`block py-2 px-3 rounded ${isActive('/admin/package-orders')}`}>Package Orders</Link>
                 <Link href="/admin/entrance-orders" className={`block py-2 px-3 rounded ${isActive('/admin/entrance-orders')}`}>Entrance Orders</Link>
+                <Link href="/admin/chatbot" className={`block py-2 px-3 rounded ${isActive('/admin/chatbot')}`}>Chatbot</Link>
               </nav>
               <div className="mt-4">
                 <button onClick={handleLogout} className="w-full text-left py-2 px-3 rounded hover:bg-red-600">Logout</button>

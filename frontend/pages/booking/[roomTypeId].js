@@ -41,10 +41,7 @@ export default function BookingPage() {
             .catch(() => setActivities([]));
         }
       })
-      .catch(() => {
-        setError('Failed to load room details.');
-        setRoomType(null);
-      });
+      .catch(() => setRoomType(null));
   }, [roomTypeId]);
 
   const checkAvail = async () => {
@@ -81,36 +78,18 @@ export default function BookingPage() {
       checkOut,
       pricePerNight: roomType.base_price,
       quantity: roomCount,
-      guestNames: names
+      guestNames: names,
+      branchName: roomType.branch_name,
+      typeName: roomType.type_name
     });
     router.push('/checkout');
   };
-
-  if (!roomType && !error) {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-brand-primary"></div>
-      </div>
-    );
-  }
-
-  if (error && !roomType) {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6 flex items-center justify-center">
-        <div className="bg-white p-8 rounded-xl shadow-md text-center">
-          <h2 className="text-2xl font-bold text-red-600 mb-4">Room Not Available</h2>
-          <p className="text-gray-700">{error}</p>
-          <button onClick={() => router.push('/')} className="mt-4 bg-brand-primary text-white px-4 py-2 rounded-lg">Back to Home</button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>
       <Head>
         <title>{roomType ? `Book ${roomType.type_name} – IJA Resorts` : 'Book a Room – IJA Resorts'}</title>
-        <meta name="description" content={`Book a ${roomType?.type_name || 'room'} at IJA Luxury Resorts. Ethiopia's finest eco‑tourism.`} />
+        <meta name="description" content={`Book a ${roomType?.type_name || 'room'} at IJA Luxury Resorts.`} />
       </Head>
 
       <div className="min-h-screen bg-gray-50 p-6">
@@ -167,18 +146,10 @@ export default function BookingPage() {
                 {formatPrice(roomType.base_price)} / {roomType.billing_type}
               </p>
               <div className="flex flex-wrap gap-4 mt-2 text-sm text-gray-600">
-                <span className="flex items-center gap-1">
-                  <i className="fas fa-user-friends text-brand-primary"></i> {roomType.adult_capacity || 1} Adults
-                </span>
-                <span className="flex items-center gap-1">
-                  <i className="fas fa-baby text-brand-primary"></i> {roomType.infant_capacity || 0} Infants
-                </span>
-                <span className="flex items-center gap-1">
-                  <i className="fas fa-users text-brand-primary"></i> Max {roomType.max_occupancy} guests
-                </span>
-                <span className="flex items-center gap-1">
-                  <i className="fas fa-heart text-brand-primary"></i> Best for {roomType.best_for || 'couple'}
-                </span>
+                <span>👤 {roomType.adult_capacity || 1} Adults</span>
+                <span>👶 {roomType.infant_capacity || 0} Infants</span>
+                <span>🛏️ Max {roomType.max_occupancy} guests</span>
+                <span>❤️ Best for {roomType.best_for || 'couple'}</span>
               </div>
 
               {roomType.amenities && roomType.amenities.length > 0 && (
@@ -186,10 +157,7 @@ export default function BookingPage() {
                   <h4 className="font-medium text-gray-800 mb-2">Amenities</h4>
                   <div className="flex flex-wrap gap-3">
                     {roomType.amenities.map(a => (
-                      <span
-                        key={a.id}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs bg-gray-100 text-gray-700"
-                      >
+                      <span key={a.id} className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs bg-gray-100 text-gray-700">
                         <i className={`fas ${a.icon_class} text-brand-primary`}></i> {a.name}
                       </span>
                     ))}
@@ -244,15 +212,14 @@ export default function BookingPage() {
 
           {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
 
+          {/* Availability details */}
           {availabilityDetails.length > 0 && (
             <div className="mt-4 space-y-1">
               {availabilityDetails.map((d, idx) => (
                 <div
                   key={idx}
                   className={`px-3 py-1 rounded text-sm ${
-                    (d.total_rooms - d.booked_rooms) > 0
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-red-100 text-red-800'
+                    (d.total_rooms - d.booked_rooms) > 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                   }`}
                 >
                   {new Date(d.date).toLocaleDateString()} – {d.total_rooms - d.booked_rooms} room(s) left
@@ -261,16 +228,12 @@ export default function BookingPage() {
             </div>
           )}
 
-          {/* Multi‑room and Guest names – only if roomType exists */}
-          {availability && nights > 0 && roomType && (
+          {/* Multi‑room & Guest names */}
+          {availability && nights > 0 && (
             <div className="border-t pt-6 mt-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Number of Rooms</label>
-                <select
-                  value={roomCount}
-                  onChange={(e) => setRoomCount(Number(e.target.value))}
-                  className="w-full border border-gray-300 rounded-lg p-2"
-                >
+                <select value={roomCount} onChange={(e) => setRoomCount(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg p-2">
                   {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
               </div>

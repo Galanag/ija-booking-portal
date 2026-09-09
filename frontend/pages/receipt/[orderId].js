@@ -4,6 +4,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import api from '../../lib/api';
 import { useCurrency } from '../../lib/currency';
+import { getImageUrl } from '../../lib/utils';
 
 export default function ReceiptPage() {
   const router = useRouter();
@@ -140,16 +141,32 @@ export default function ReceiptPage() {
           )}
 
           {/* Payment Info */}
-          <div className="flex justify-between items-center border-t pt-4 mb-6">
-            <div>
-              <p className="text-sm text-gray-500">Payment Method</p>
-              <p className="font-medium">{booking.booking_type === 'bank' ? 'Bank Transfer' : 'Online (Chapa)'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Payment Status</p>
-              <p className="font-medium capitalize">{booking.payment_status}</p>
-            </div>
-          </div>
+<div className="border-t pt-4 mb-6">
+  <div className="flex justify-between items-center mb-3">
+    <div>
+      <p className="text-sm text-gray-500">Payment Method</p>
+      <p className="font-medium">{booking.booking_type === 'bank' ? 'Bank Transfer' : 'Online (Chapa)'}</p>
+    </div>
+    <div>
+      <p className="text-sm text-gray-500">Payment Status</p>
+      <p className="font-medium capitalize">{booking.payment_status}</p>
+    </div>
+  </div>
+
+  {booking.payment && (
+    <div className="flex justify-between mb-2">
+      <span className="font-medium">Transaction Ref:</span>
+      <span>{booking.payment.tx_ref}</span>
+    </div>
+  )}
+
+  {booking.receipt_url && (
+    <div className="mt-2">
+      <p className="font-medium text-sm mb-1">Uploaded Receipt:</p>
+      <img src={getImageUrl(booking.receipt_url)} alt="Receipt" className="max-h-48 rounded border" />
+    </div>
+  )}
+</div>
 
           {/* Total */}
           <div className="text-center border-t pt-4 mb-4">

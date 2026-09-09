@@ -47,6 +47,40 @@ export default function AdminRooms() {
   const [availTotal, setAvailTotal] = useState('');
   const [availNote, setAvailNote] = useState('');
 
+  const [showOccupancy, setShowOccupancy] = useState(false);
+const [bookingsForDate, setBookingsForDate] = useState([]);
+const [selectedDate, setSelectedDate] = useState('');
+
+const loadBookingsForDate = async (date) => {
+  if (!selectedRoomType) return;
+  const res = await api.get('/admin/room-type-bookings', {
+    params: { room_type_id: selectedRoomType, date },
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  setBookingsForDate(res.data);
+  setSelectedDate(date);
+};
+
+const handleCheckIn = async (bookingId) => {
+  if (confirm('Check in this guest?')) {
+    await api.put(`/admin/bookings/${bookingId}`, { status: 'checked_in', payment_status: 'paid' }, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    // Refresh the list
+    loadBookingsForDate(selectedDate);
+  }
+};
+
+const handleCheckOut = async (bookingId) => {
+  if (confirm('Check out this guest? This will free the rooms for the remaining nights.')) {
+    await api.put(`/admin/bookings/${bookingId}`, { status: 'completed', payment_status: 'paid' }, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    loadBookingsForDate(selectedDate);
+    loadAvailability(selectedRoomType); // refresh availability numbers
+  }
+};
+
   // ---------- Data fetching ----------
   useEffect(() => {
     const tok = localStorage.getItem('token');
@@ -150,7 +184,7 @@ export default function AdminRooms() {
     setTypeName(rt.type_name);
     setPrice(rt.base_price);
     setOccupancy(rt.max_occupancy);
-    setBillingType(rt.billing_type);
+    setBillingType(rt.billing_type || 'nightly');
     setAdultCap(rt.adult_capacity || 1);
     setInfantCap(rt.infant_capacity || 0);
     setBestFor(rt.best_for || 'couple');
@@ -614,6 +648,84 @@ export default function AdminRooms() {
                       ))}
                     </tbody>
                   </table>
+
+                  {/* Occupancy Section */}
+<div className="mt-6">
+  <button
+    onClick={() => setShowOccupancy(!showOccupancy)}
+    className="bg-brand-primary text-white px-4 py-2 rounded-lg hover:bg-brand-dark transition"
+  >
+    {showOccupancy ? 'Hide Occupancy' : 'Show Occupancy & Check‑in/Out'}
+  </button>
+
+  {showOccupancy && (
+    <div className="mt-4 overflow-x-auto">
+      <h3 className="font-semibold mb-2">Today's Occupancy</h3>
+      <table className="min-w-full">
+        <thead>
+          <tr>
+            <th className="text-left text-sm font-medium text-gray-500">Date</th>
+            <th className="text-left text-sm font-medium text-gray-500">Booked Rooms</th>
+            <th className="text-left text-sm font-medium text-gray-500">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {availability.map((a, idx) => (
+            <tr key={idx} className="border-t">
+              <td className="py-2">{new Date(a.date).toLocaleDateString()}</td>
+              <td className="py-2">{a.booked_rooms} / {a.total_rooms}</td>
+              <td className="py-2">
+                <button
+                  onClick={() => loadBookingsForDate(a.date)}
+                  className="text-blue-600 hover:underline text-sm"
+                >
+                  View Bookings
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {bookingsForDate.length > 0 && (
+        <div className="mt-4">
+          <h3 className="font-semibold mb-2">Bookings on {selectedDate}</h3>
+          <table className="min-w-full">
+            <thead>
+              <tr>
+                <th className="text-left text-sm font-medium text-gray-500">Order ID</th>
+                <th className="text-left text-sm font-medium text-gray-500">Customer</th>
+                <th className="text-left text-sm font-medium text-gray-500">Room Type</th>
+                <th className="text-left text-sm font-medium text-gray-500">Dates</th>
+                <th className="text-left text-sm font-medium text-gray-500">Status</th>
+                <th className="text-left text-sm font-medium text-gray-500">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bookingsForDate.map(b => (
+                <tr key={b.id} className="border-t">
+                  <td className="py-2">{b.order_id}</td>
+                  <td className="py-2">{b.customer_name}</td>
+                  <td className="py-2">{b.type_name}</td>
+                  <td className="py-2">{new Date(b.check_in).toLocaleDateString()} → {new Date(b.check_out).toLocaleDateString()}</td>
+                  <td className="py-2">{b.status}</td>
+                  <td className="py-2">
+                    {b.status === 'confirmed' && (
+                      <button onClick={() => handleCheckIn(b.id)} className="text-green-600 hover:underline mr-2">Check‑in</button>
+                    )}
+                    {b.status === 'checked_in' && (
+                      <button onClick={() => handleCheckOut(b.id)} className="text-red-600 hover:underline">Check‑out</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )}
+</div>
                 </div>
               )}
             </div>

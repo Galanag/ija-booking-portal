@@ -1,36 +1,66 @@
 const db = require('../config/db');
 
-// Helper: safely parse a JSON field that might already be an object
-function safeJSON(field) {
+// ---------- Helpers ----------
+function parseJSONArray(field) {
   if (!field) return [];
-  if (typeof field === 'object') return field;
+  if (Array.isArray(field)) return field;
   try {
     const parsed = JSON.parse(field);
     return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    console.error('JSON parse error:', e, field);
+  } catch {
+    console.warn('Invalid JSON in package field:', field);
     return [];
   }
 }
 
-// Public: get packages for a branch (or all)
+function safeNumber(value, fallback = 0) {
+  const num = Number(value);
+  return isNaN(num) ? fallback : num;
+}
+
+function validatePackageInput(body) {
+  const errors = [];
+  if (!body.branch_id) errors.push('Branch ID is required');
+  if (!body.name || !String(body.name).trim()) errors.push('Name is required');
+  if (body.base_price_per_person === undefined || isNaN(Number(body.base_price_per_person)) || Number(body.base_price_per_person) < 0) {
+    errors.push('Base price per person must be a positive number');
+  }
+  if (body.discount_percent !== undefined && (isNaN(Number(body.discount_percent)) || Number(body.discount_percent) < 0 || Number(body.discount_percent) > 100)) {
+    errors.push('Discount percent must be between 0 and 100');
+  }
+  return errors;
+}
+
+// ---------- Public: get packages for a branch (or all) ----------
 exports.getByBranch = async (req, res) => {
   const { branchId } = req.params;
+
   try {
-    let query = `SELECT p.*, br.name AS branch_name FROM packages p JOIN branches br ON p.branch_id = br.id WHERE p.is_active = 1`;
+    let query = `
+      SELECT p.*, br.name AS branch_name
+      FROM packages p
+      JOIN branches br ON p.branch_id = br.id
+      WHERE p.is_active = 1
+    `;
     const params = [];
+
     if (branchId && branchId !== 'all') {
       query += ' AND p.branch_id = ?';
       params.push(branchId);
     }
+
     query += ' ORDER BY p.name';
 
     const [packages] = await db.query(query, params);
     const result = packages.map(pkg => ({
       ...pkg,
-      included: safeJSON(pkg.included),
-      excluded: safeJSON(pkg.excluded),
+      included: parseJSONArray(pkg.included),
+      excluded: parseJSONArray(pkg.excluded),
+      image_urls: parseJSONArray(pkg.image_urls),
+      base_price_per_person: safeNumber(pkg.base_price_per_person),
+      discount_percent: safeNumber(pkg.discount_percent),
     }));
+
     res.json(result);
   } catch (err) {
     console.error('Error fetching public packages:', err);
@@ -38,17 +68,58 @@ exports.getByBranch = async (req, res) => {
   }
 };
 
-// Admin: get all packages (including inactive)
+// ---------- Admin: get all packages (with optional filters & pagination) ----------
 exports.getAll = async (req, res) => {
+  const { branch_id, is_active, search, limit, offset } = req.query;
+
   try {
-    const [packages] = await db.query(
-      'SELECT p.*, br.name AS branch_name FROM packages p JOIN branches br ON p.branch_id = br.id ORDER BY p.id DESC'
-    );
+    let query = `
+      SELECT p.*, br.name AS branch_name
+      FROM packages p
+      JOIN branches br ON p.branch_id = br.id
+    `;
+    const conditions = [];
+    const params = [];
+
+    if (branch_id) {
+      conditions.push('p.branch_id = ?');
+      params.push(branch_id);
+    }
+    if (is_active !== undefined) {
+      conditions.push('p.is_active = ?');
+      params.push(is_active === '1' ? 1 : 0);
+    }
+    if (search) {
+      conditions.push('(p.name LIKE ? OR p.description LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`);
+    }
+
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
+    }
+
+    query += ' ORDER BY p.id DESC';
+
+    // Pagination
+    if (limit) {
+      query += ' LIMIT ?';
+      params.push(parseInt(limit));
+    }
+    if (offset) {
+      query += ' OFFSET ?';
+      params.push(parseInt(offset));
+    }
+
+    const [packages] = await db.query(query, params);
     const result = packages.map(pkg => ({
       ...pkg,
-      included: safeJSON(pkg.included),
-      excluded: safeJSON(pkg.excluded),
+      included: parseJSONArray(pkg.included),
+      excluded: parseJSONArray(pkg.excluded),
+      image_urls: parseJSONArray(pkg.image_urls),
+      base_price_per_person: safeNumber(pkg.base_price_per_person),
+      discount_percent: safeNumber(pkg.discount_percent),
     }));
+
     res.json(result);
   } catch (err) {
     console.error('Error fetching all packages (admin):', err);
@@ -56,23 +127,35 @@ exports.getAll = async (req, res) => {
   }
 };
 
-// Admin: create package
+// ---------- Admin: create package ----------
 exports.create = async (req, res) => {
-  const {
-    branch_id, name, description, base_price_per_person,
-    included, excluded, times, availability, is_active, discount_percent
-  } = req.body;
-
-  if (!branch_id || !name || base_price_per_person === undefined) {
-    return res.status(400).json({ message: 'Branch, name, and base price are required' });
+  const validationErrors = validatePackageInput(req.body);
+  if (validationErrors.length > 0) {
+    return res.status(400).json({ message: validationErrors.join(', ') });
   }
 
-  const image_url = req.file ? '/uploads/' + req.file.filename : null;
+  const {
+    branch_id,
+    name,
+    description,
+    base_price_per_person,
+    included,
+    excluded,
+    times,
+    availability,
+    is_active,
+    discount_percent,
+  } = req.body;
+
+  const image_urls = req.files ? req.files.map(f => '/uploads/' + f.filename) : [];
 
   try {
     await db.query(
-      `INSERT INTO packages (branch_id, name, description, base_price_per_person, included, excluded, times, availability, image_url, is_active, discount_percent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO packages (
+        branch_id, name, description, base_price_per_person,
+        included, excluded, times, availability,
+        image_urls, is_active, discount_percent
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [
         branch_id,
         name.trim(),
@@ -82,9 +165,9 @@ exports.create = async (req, res) => {
         JSON.stringify(excluded || []),
         times || null,
         availability || null,
-        image_url,
+        JSON.stringify(image_urls),
         is_active !== undefined ? is_active : 1,
-        discount_percent || 0
+        discount_percent || 0,
       ]
     );
     res.status(201).json({ message: 'Package created' });
@@ -94,22 +177,45 @@ exports.create = async (req, res) => {
   }
 };
 
-// Admin: update package
+// ---------- Admin: update package ----------
 exports.update = async (req, res) => {
   const { id } = req.params;
+  if (!id) return res.status(400).json({ message: 'Package ID is required' });
+
+  const validationErrors = validatePackageInput(req.body);
+  if (validationErrors.length > 0) {
+    return res.status(400).json({ message: validationErrors.join(', ') });
+  }
+
   const {
-    branch_id, name, description, base_price_per_person,
-    included, excluded, times, availability, is_active, discount_percent
+    branch_id,
+    name,
+    description,
+    base_price_per_person,
+    included,
+    excluded,
+    times,
+    availability,
+    is_active,
+    discount_percent,
+    existing_images,
   } = req.body;
 
-  const image_url = req.file ? '/uploads/' + req.file.filename : req.body.image_url;
+  let image_urls = [];
+  if (existing_images) {
+    image_urls = parseJSONArray(existing_images);
+  }
+  if (req.files && req.files.length > 0) {
+    const newImages = req.files.map(f => '/uploads/' + f.filename);
+    image_urls = image_urls.concat(newImages);
+  }
 
   try {
-    await db.query(
+    const [result] = await db.query(
       `UPDATE packages SET
         branch_id = ?, name = ?, description = ?, base_price_per_person = ?,
         included = ?, excluded = ?, times = ?, availability = ?,
-        image_url = ?, is_active = ?, discount_percent = ?
+        image_urls = ?, is_active = ?, discount_percent = ?
        WHERE id = ?`,
       [
         branch_id,
@@ -120,12 +226,17 @@ exports.update = async (req, res) => {
         JSON.stringify(excluded || []),
         times,
         availability,
-        image_url,
+        JSON.stringify(image_urls),
         is_active,
         discount_percent || 0,
-        id
+        id,
       ]
     );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Package not found' });
+    }
+
     res.json({ message: 'Package updated' });
   } catch (err) {
     console.error('Error updating package:', err);
@@ -133,11 +244,14 @@ exports.update = async (req, res) => {
   }
 };
 
-// Admin: delete package
+// ---------- Admin: delete package ----------
 exports.delete = async (req, res) => {
   const { id } = req.params;
   try {
-    await db.query('DELETE FROM packages WHERE id = ?', [id]);
+    const [result] = await db.query('DELETE FROM packages WHERE id = ?', [id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Package not found' });
+    }
     res.json({ message: 'Package deleted' });
   } catch (err) {
     console.error('Error deleting package:', err);

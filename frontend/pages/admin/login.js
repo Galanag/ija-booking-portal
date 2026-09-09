@@ -6,6 +6,8 @@ export default function AdminLogin() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -14,13 +16,21 @@ export default function AdminLogin() {
     setLoading(true);
     setError('');
     try {
-      const res = await api.post('/auth/login', { email, password });
+      const payload = { email, password };
+      if (twoFactorRequired) payload.two_factor_code = twoFactorCode;
+
+      const res = await api.post('/auth/login', payload);
       // Save token and user info
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('user', JSON.stringify(res.data.user));
       router.push('/admin');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
+      if (err.response?.data?.two_factor_required) {
+        setTwoFactorRequired(true);
+        setError('Enter your two-factor authentication code');
+      } else {
+        setError(err.response?.data?.message || 'Login failed');
+      }
     } finally {
       setLoading(false);
     }
@@ -39,6 +49,7 @@ export default function AdminLogin() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full border border-gray-300 rounded-lg p-2"
               required
+              disabled={twoFactorRequired}
             />
           </div>
           <div>
@@ -49,16 +60,43 @@ export default function AdminLogin() {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full border border-gray-300 rounded-lg p-2"
               required
+              disabled={twoFactorRequired}
             />
           </div>
+          {twoFactorRequired && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Two-Factor Code</label>
+              <input
+                type="text"
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value)}
+                placeholder="6-digit code from authenticator app"
+                className="w-full border border-gray-300 rounded-lg p-2 tracking-widest text-center"
+                required
+                autoFocus
+              />
+            </div>
+          )}
           {error && <p className="text-red-500 text-sm">{error}</p>}
           <button
             type="submit"
             disabled={loading}
             className="w-full bg-blue-900 text-white py-2 rounded-lg hover:bg-blue-800 disabled:opacity-50"
           >
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? 'Logging in...' : twoFactorRequired ? 'Verify Code' : 'Login'}
           </button>
+          {twoFactorRequired && (
+            <button
+              type="button"
+              onClick={() => {
+                setTwoFactorRequired(false);
+                setTwoFactorCode('');
+              }}
+              className="w-full text-sm text-gray-500 hover:text-gray-700"
+            >
+              ← Back to email/password
+            </button>
+          )}
         </form>
       </div>
     </div>

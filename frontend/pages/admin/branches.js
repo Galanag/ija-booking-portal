@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import api from '../../lib/api';
 import AdminLayout from '../../components/AdminLayout';
-import { getImageUrl } from '../../lib/utils';   // ✅ added
+import { getImageUrl } from '../../lib/utils';
 
 export default function AdminBranches() {
   const router = useRouter();
@@ -10,7 +10,14 @@ export default function AdminBranches() {
   const [token, setToken] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
-    name: '', slug: '', location: '', description: '', contact_phone: '', contact_email: '', image: null
+    name: '',
+    slug: '',
+    location: '',
+    description: '',
+    contact_phone: '',
+    contact_email: '',
+    entrance_fee: '',
+    image: null,
   });
   const [imagePreview, setImagePreview] = useState(null);
 
@@ -36,7 +43,10 @@ export default function AdminBranches() {
   };
 
   const resetForm = () => {
-    setForm({ name: '', slug: '', location: '', description: '', contact_phone: '', contact_email: '', image: null });
+    setForm({
+      name: '', slug: '', location: '', description: '',
+      contact_phone: '', contact_email: '', entrance_fee: '', image: null
+    });
     setImagePreview(null);
     setEditingId(null);
   };
@@ -60,7 +70,6 @@ export default function AdminBranches() {
       resetForm();
       loadBranches(token);
     } catch (err) {
-      // ✅ detailed error
       console.error('Branch save error:', err);
       const msg = err.response?.data?.message || err.response?.statusText || err.message || 'Unknown error';
       alert('Error: ' + msg);
@@ -76,9 +85,10 @@ export default function AdminBranches() {
       description: branch.description || '',
       contact_phone: branch.contact_phone || '',
       contact_email: branch.contact_email || '',
-      image: null
+      entrance_fee: branch.entrance_fee || '',
+      image: null,
     });
-    setImagePreview(branch.image_url ? getImageUrl(branch.image_url) : null);   // ✅ fixed
+    setImagePreview(branch.image_url ? getImageUrl(branch.image_url) : null);
   };
 
   const handleDelete = async (id) => {
@@ -101,13 +111,14 @@ export default function AdminBranches() {
             <input name="location" placeholder="Location" value={form.location} onChange={handleChange} className="border rounded p-2" />
             <input name="contact_phone" placeholder="Phone" value={form.contact_phone} onChange={handleChange} className="border rounded p-2" />
             <input name="contact_email" placeholder="Email" value={form.contact_email} onChange={handleChange} className="border rounded p-2" />
+            <input name="entrance_fee" type="number" placeholder="Entrance Fee (ETB)" value={form.entrance_fee} onChange={handleChange} className="border rounded p-2" />
             <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange} className="border rounded p-2 md:col-span-2" rows="3" />
             <div>
               <label className="block text-sm font-medium mb-1">Image</label>
               <input type="file" name="image" onChange={handleChange} className="border rounded p-2" accept="image/*" />
               {imagePreview && (
                 <img
-                  src={imagePreview}   // ✅ now correctly uses local blob or full URL
+                  src={imagePreview}
                   className="mt-2 h-24 object-cover rounded"
                   alt="Preview"
                 />

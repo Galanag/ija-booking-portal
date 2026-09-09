@@ -7,6 +7,8 @@ import { useCurrency } from '../../lib/currency';
 export default function AdminEntranceOrders() {
   const router = useRouter();
   const [bookings, setBookings] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [entranceFees, setEntranceFees] = useState({});
   const [loading, setLoading] = useState(true);
   const { formatPrice } = useCurrency();
 
@@ -14,6 +16,12 @@ export default function AdminEntranceOrders() {
     const token = localStorage.getItem('token');
     if (!token) { router.push('/admin/login'); return; }
     fetchData(token);
+    api.get('/rooms/branches').then(res => {
+      setBranches(res.data);
+      const fees = {};
+      res.data.forEach(b => fees[b.id] = b.entrance_fee || '');
+      setEntranceFees(fees);
+    });
   }, []);
 
   const fetchData = async (token) => {
@@ -30,6 +38,21 @@ export default function AdminEntranceOrders() {
     }
   };
 
+  const handleUpdateEntranceFee = async (branchId) => {
+    const token = localStorage.getItem('token');
+    const branch = branches.find(b => b.id === branchId);
+    if (!branch) return;
+    try {
+      await api.put(`/admin/branches/${branchId}`, {
+        ...branch,
+        entrance_fee: entranceFees[branchId],
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      alert('Entrance fee updated');
+    } catch (err) {
+      alert('Failed to update');
+    }
+  };
+
   const handleView = (orderId) => {
     router.push(`/admin/bookings?order_id=${orderId}`);
   };
@@ -39,6 +62,28 @@ export default function AdminEntranceOrders() {
   return (
     <AdminLayout>
       <h1 className="text-3xl font-bold text-gray-800 mb-6">Entrance‑Only Orders</h1>
+
+      {/* Entrance Fee Management */}
+      <div className="bg-white p-4 rounded-xl shadow mb-6">
+        <h2 className="text-lg font-semibold mb-3">Entrance Fee Management</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {branches.map(branch => (
+            <div key={branch.id} className="flex items-center gap-2">
+              <span className="flex-1 font-medium">{branch.name}</span>
+              <input
+                type="number"
+                value={entranceFees[branch.id] || ''}
+                onChange={(e) => setEntranceFees({ ...entranceFees, [branch.id]: e.target.value })}
+                className="border rounded p-1 w-24 text-sm"
+                placeholder="Fee"
+              />
+              <button onClick={() => handleUpdateEntranceFee(branch.id)} className="bg-brand-primary text-white px-3 py-1 rounded text-sm">Save</button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bookings table same as before */}
       <div className="bg-white rounded-xl shadow overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -56,13 +101,10 @@ export default function AdminEntranceOrders() {
               <tr key={b.id}>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{b.order_id}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{b.customer_name}<br/>{b.customer_email}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{b.type_name || 'Entrance / Activity Only'}</td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{b.type_name || 'Entrance Only'}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatPrice(b.total_amount)}</td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                    ${b.status === 'confirmed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                    {b.status}
-                  </span>
+                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${b.status === 'confirmed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{b.status}</span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <button onClick={() => handleView(b.order_id)} className="text-blue-600 hover:text-blue-900">View</button>

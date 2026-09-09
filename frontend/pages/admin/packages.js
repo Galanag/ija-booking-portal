@@ -245,12 +245,12 @@ const handleEdit = (pkg) => {
               <div>
                 <h3 className="font-semibold text-lg">{pkg.name}</h3>
                 <p className="text-sm text-gray-500">{pkg.branch_name}</p>
-                <p className="text-sm font-medium mt-1">
-                  ETB {pkg.base_price_per_person} / person &bull; {pkg.times || 'N/A'}
-                  {pkg.discount_percent > 0 && (
-  <p className="text-xs text-green-600">({pkg.discount_percent}% off)</p>
-)}
-                </p>
+                <div className="text-sm font-medium mt-1">
+  <span>ETB {pkg.base_price_per_person} / person &bull; {pkg.times || 'N/A'}</span>
+  {pkg.discount_percent > 0 && (
+    <span className="text-xs text-green-600 ml-1">({pkg.discount_percent}% off)</span>
+  )}
+</div>
                 <p className={`text-xs mt-1 ${pkg.is_active ? 'text-green-600' : 'text-red-600'}`}>
                   {pkg.is_active ? 'Active' : 'Inactive'}
                 </p>

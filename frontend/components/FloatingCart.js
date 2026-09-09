@@ -22,8 +22,11 @@ export default function FloatingCart() {
 
   return (
     <>
-      {/* Floating icon */}
-      <div className="fixed bottom-6 right-6 z-50">
+      {/* Floating icon – positioned above chatbot via CSS variable */}
+      <div
+        className="fixed right-6 z-50"
+        style={{ bottom: 'calc(90px + var(--chat-open-height, 0px))' }}
+      >
         <button
           onClick={() => setOpen(!open)}
           className="bg-blue-900 text-white p-4 rounded-full shadow-lg hover:bg-blue-800 relative"
@@ -53,12 +56,11 @@ export default function FloatingCart() {
               <p className="text-gray-500">Your cart is empty.</p>
             )}
 
-            {/* Room selections */}
             {roomSelections.map((room, idx) => (
               <div key={idx} className="bg-blue-50 p-3 rounded-lg mb-4">
                 <div className="flex justify-between items-start">
                   <div>
-                    <p className="font-semibold">Room #{room.roomTypeId} x {room.quantity}</p>
+                    <p className="font-semibold">{room.branchName || 'Resort'} – {room.typeName || 'Room'}</p>
                     <p className="text-sm">
                       {room.checkIn} → {room.checkOut}
                     </p>
@@ -85,8 +87,6 @@ export default function FloatingCart() {
               </div>
             ))}
 
-            {/* Activities (including food items added from food page? No, food is separate local cart) 
-                Only activities from global cart here. */}
             {cartItems.map(item => (
               <div key={item.id} className="flex justify-between items-center border-b py-2">
                 <div>
@@ -114,7 +114,6 @@ export default function FloatingCart() {
               </div>
             ))}
 
-            {/* Total and checkout */}
             {itemCount > 0 && (
               <div className="mt-6 pt-4 border-t">
                 <div className="flex justify-between text-lg font-bold mb-4">

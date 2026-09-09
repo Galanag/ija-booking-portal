@@ -79,7 +79,7 @@ export default function Layout({ children }) {
       <main className="min-h-screen bg-gray-50">{children}</main>
       <footer className="bg-slate-900 text-white py-6">
         <div className="max-w-7xl mx-auto px-4 text-center text-sm">
-          © {new Date().getFullYear()} Ija Developer – Luxury Eco‑Tourism
+          © {new Date().getFullYear()} Ija Developer   – Luxury Eco‑Tourism
         </div>
       </footer>
     </>

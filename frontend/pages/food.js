@@ -2,31 +2,31 @@ import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import api from '../lib/api';
 import { useCart } from '../lib/cart';
+import { getImageUrl } from '../lib/utils';
 import { useCurrency } from '../lib/currency';
 
-export default function FoodAndActivities() {
+export default function FoodPage() {
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [categories, setCategories] = useState([]);
   const [foodItems, setFoodItems] = useState([]);
-  const [activities, setActivities] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Booking ID verification
+  const [bookingId, setBookingId] = useState('');
+  const [bookingData, setBookingData] = useState(null);
+  const [idVerified, setIdVerified] = useState(false);
+  const [idError, setIdError] = useState('');
 
   const [cart, setCart] = useState([]);
   const [checkoutStep, setCheckoutStep] = useState(0);
   const [customer, setCustomer] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    booking_id: '',
-    delivery_option: 'pickup',
-    address: ''
+    name: '', phone: '', email: '', delivery_option: 'pickup', address: ''
   });
   const [orderResult, setOrderResult] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const { addActivity } = useCart();
-  const { formatPrice } = useCurrency();   // ✅ added
+  const { formatPrice } = useCurrency();
 
   useEffect(() => {
     api.get('/rooms/branches')
@@ -45,10 +45,32 @@ export default function FoodAndActivities() {
         setFoodItems(res.data.items || []);
       })
       .catch(console.error);
-    api.get(`/activities/branch/${selectedBranch}`)
-      .then(res => setActivities(res.data || []))
-      .catch(console.error);
   }, [selectedBranch]);
+
+  const verifyBookingId = async () => {
+    if (!bookingId.trim()) return;
+    setLoading(true);
+    setIdError('');
+    try {
+      const res = await api.get(`/bookings/lookup-order/${bookingId.trim()}`);
+      setBookingData(res.data);
+      setIdVerified(true);
+      setCustomer({
+        name: res.data.customer_name,
+        phone: res.data.customer_phone,
+        email: res.data.customer_email,
+        delivery_option: 'pickup',
+        address: ''
+      });
+      setSelectedBranch(res.data.branch_id);
+    } catch (err) {
+      setIdError('Invalid or inactive booking ID.');
+      setIdVerified(false);
+      setBookingData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const addToCart = (item) => {
     setCart(prev => {
@@ -84,7 +106,7 @@ export default function FoodAndActivities() {
         customer_name: customer.name,
         customer_phone: customer.phone,
         customer_email: customer.email,
-        booking_id: customer.booking_id || null,
+        booking_id: bookingId,
         delivery_option: customer.delivery_option,
         delivery_address: customer.delivery_option === 'delivery' ? customer.address : null,
         items: cart.map(i => ({ id: i.id, quantity: i.quantity }))
@@ -103,29 +125,12 @@ export default function FoodAndActivities() {
       <div className="min-h-screen bg-gray-50 p-6 flex items-center justify-center">
         <div className="max-w-md w-full bg-white rounded-xl shadow-md p-8 text-center">
           <h2 className="text-2xl font-bold text-green-600 mb-4">Order Placed!</h2>
-          {orderResult.booking_valid ? (
-            <div>
-              <p className="text-gray-700">Reference: <strong>{orderResult.order_ref}</strong></p>
-              <p className="text-gray-700">Total: {formatPrice(orderResult.total_amount)}</p>
-              <p className="text-sm text-gray-500 mt-2">Your order will be delivered to your room.</p>
-            </div>
-          ) : (
-            <div>
-              <p className="text-gray-700">Reference: <strong>{orderResult.order_ref}</strong></p>
-              <p className="text-gray-700">Total: {formatPrice(orderResult.total_amount)}</p>
-              <p className="text-sm text-gray-500 mt-2">
-                Your order has been received. Our team will contact you at {customer.phone || customer.email} for confirmation.
-              </p>
-            </div>
-          )}
-          <button
-            onClick={() => {
-              setOrderResult(null);
-              setCheckoutStep(0);
-              setCustomer({ name: '', phone: '', email: '', booking_id: '', delivery_option: 'pickup', address: '' });
-            }}
-            className="mt-6 bg-brand-primary text-white px-6 py-2 rounded-lg"
-          >
+          <p className="text-gray-700">Reference: <strong>{orderResult.order_ref}</strong></p>
+          <p className="text-gray-700">Total: {formatPrice(orderResult.total_amount)}</p>
+          <p className="text-sm text-gray-500 mt-2">
+            Your order will be delivered to your room.
+          </p>
+          <button onClick={() => { setOrderResult(null); setCheckoutStep(0); setCart([]); setBookingId(''); setIdVerified(false); setBookingData(null); }} className="mt-6 bg-brand-primary text-white px-6 py-2 rounded-lg">
             Order Again
           </button>
         </div>
@@ -136,18 +141,17 @@ export default function FoodAndActivities() {
   return (
     <>
       <Head>
-        <title>Food & Activities – IJA Resorts</title>
-        <meta name="description" content="Order delicious meals and book exciting activities at our resorts." />
+        <title>Food Ordering – IJA Resorts</title>
+        <meta name="description" content="Order delicious meals from our restaurants." />
       </Head>
 
       <div className="min-h-screen bg-gray-50 flex">
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="lg:hidden fixed bottom-4 left-4 z-50 bg-brand-primary text-white p-3 rounded-full shadow-lg"
-        >
+        {/* Mobile sidebar toggle */}
+        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="lg:hidden fixed bottom-4 left-4 z-50 bg-brand-primary text-white p-3 rounded-full shadow-lg">
           {sidebarOpen ? '✕' : '🏨'}
         </button>
 
+        {/* Branch Sidebar */}
         <div className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white shadow-xl transform transition-transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
           <div className="p-4">
             <h2 className="text-xl font-bold text-brand-primary mb-4">Our Resorts</h2>
@@ -156,9 +160,7 @@ export default function FoodAndActivities() {
                 <button
                   key={branch.id}
                   onClick={() => { setSelectedBranch(branch.id); setSidebarOpen(false); }}
-                  className={`w-full text-left py-2 px-3 rounded-lg transition ${
-                    selectedBranch === branch.id ? 'bg-brand-primary text-white font-semibold' : 'text-gray-700 hover:bg-gray-100'
-                  }`}
+                  className={`w-full text-left py-2 px-3 rounded-lg transition ${selectedBranch === branch.id ? 'bg-brand-primary text-white font-semibold' : 'text-gray-700 hover:bg-gray-100'}`}
                 >
                   {branch.name}
                 </button>
@@ -167,14 +169,39 @@ export default function FoodAndActivities() {
           </div>
         </div>
 
-        {sidebarOpen && (
-          <div className="fixed inset-0 bg-black bg-opacity-30 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />
-        )}
+        {sidebarOpen && <div className="fixed inset-0 bg-black bg-opacity-30 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
+        {/* Main content */}
         <div className="flex-1 p-6">
           <h1 className="text-3xl font-bold text-brand-primary mb-6">
             {branches.find(b => b.id === selectedBranch)?.name || 'Select a Resort'}
           </h1>
+
+          {/* Booking ID Verification */}
+          <div className="bg-white rounded-xl shadow p-6 mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Do you have a Booking ID? <span className="text-gray-500">(Required to order food)</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="e.g., IJA-ABC123"
+                value={bookingId}
+                onChange={(e) => setBookingId(e.target.value.toUpperCase())}
+                className="flex-1 border rounded-lg p-2"
+              />
+              <button onClick={verifyBookingId} disabled={loading} className="bg-brand-primary text-white px-4 py-2 rounded-lg hover:bg-brand-dark disabled:opacity-50">
+                {loading ? 'Checking...' : 'Verify'}
+              </button>
+            </div>
+            {idError && <p className="text-red-500 text-sm mt-2">{idError}</p>}
+            {idVerified && bookingData && (
+              <div className="mt-3 p-3 bg-green-50 rounded-lg text-sm">
+                <p>Welcome, {bookingData.customer_name}!</p>
+                <p>Branch: {bookingData.branch_name}</p>
+              </div>
+            )}
+          </div>
 
           {selectedBranch && checkoutStep === 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -186,10 +213,13 @@ export default function FoodAndActivities() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {foodItems.filter(it => it.category_id === cat.id).map(item => (
                         <div key={item.id} className="bg-white rounded-xl shadow p-4 flex justify-between items-center">
-                          <div>
-                            <h4 className="font-semibold">{item.name}</h4>
-                            {item.description && <p className="text-sm text-gray-500">{item.description}</p>}
-                            <p className="text-brand-primary font-bold">{formatPrice(item.price)}</p>   {/* ✅ currency */}
+                          <div className="flex gap-3">
+                            {item.image_url && <img src={getImageUrl(item.image_url)} alt={item.name} className="w-16 h-16 object-cover rounded-lg" />}
+                            <div>
+                              <h4 className="font-semibold">{item.name}</h4>
+                              {item.description && <p className="text-sm text-gray-500">{item.description}</p>}
+                              <p className="text-brand-primary font-bold">{formatPrice(item.price)}</p>
+                            </div>
                           </div>
                           <button onClick={() => addToCart(item)} className="bg-brand-primary text-white px-4 py-2 rounded-lg hover:bg-brand-dark transition">
                             Add
@@ -199,26 +229,6 @@ export default function FoodAndActivities() {
                     </div>
                   </div>
                 ))}
-
-                {activities.length > 0 && (
-                  <div className="mt-8">
-                    <h2 className="text-2xl font-semibold text-gray-800 mb-4">Activities</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {activities.map(act => (
-                        <div key={act.id} className="bg-white rounded-xl shadow p-4 flex justify-between items-center">
-                          <div>
-                            <h4 className="font-semibold">{act.name}</h4>
-                            {act.description && <p className="text-sm text-gray-500">{act.description}</p>}
-                            <p className="text-brand-primary font-bold">{formatPrice(act.price)}</p>   {/* ✅ currency */}
-                          </div>
-                          <button onClick={() => addActivity(act)} className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
-                            + Add to Cart
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
 
               <div className="lg:col-span-1">
@@ -239,18 +249,24 @@ export default function FoodAndActivities() {
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className="font-semibold">{formatPrice(item.price * item.quantity)}</p>   {/* ✅ currency */}
+                            <p className="font-semibold">{formatPrice(item.price * item.quantity)}</p>
                             <button onClick={() => removeFromCart(item.id)} className="text-red-500 text-xs">Remove</button>
                           </div>
                         </div>
                       ))}
                       <div className="mt-4 pt-2 border-t font-bold text-lg flex justify-between">
                         <span>Total:</span>
-                        <span>{formatPrice(cartTotal)}</span>   {/* ✅ currency */}
+                        <span>{formatPrice(cartTotal)}</span>
                       </div>
-                      <button onClick={handleFoodCheckout} className="w-full mt-4 bg-brand-primary text-white py-2 rounded-lg hover:bg-brand-dark transition">
-                        Checkout Food
-                      </button>
+                      {idVerified ? (
+                        <button onClick={handleFoodCheckout} className="w-full mt-4 bg-brand-primary text-white py-2 rounded-lg hover:bg-brand-dark transition">
+                          Checkout Food
+                        </button>
+                      ) : (
+                        <div className="mt-4 text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+                          ⚠️ Please verify a valid Booking ID to order food.
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -262,10 +278,9 @@ export default function FoodAndActivities() {
             <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-md p-6 mt-6">
               <h2 className="text-2xl font-bold mb-4">Your Details</h2>
               <div className="space-y-4">
-                <input placeholder="Full Name" value={customer.name} onChange={e => setCustomer({ ...customer, name: e.target.value })} className="w-full border rounded-lg p-2" required />
-                <input placeholder="Phone" value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} className="w-full border rounded-lg p-2" required />
-                <input placeholder="Email" type="email" value={customer.email} onChange={e => setCustomer({ ...customer, email: e.target.value })} className="w-full border rounded-lg p-2" required />
-                <input placeholder="Booking Order ID (optional)" value={customer.booking_id} onChange={e => setCustomer({ ...customer, booking_id: e.target.value })} className="w-full border rounded-lg p-2" />
+                <input placeholder="Full Name" value={customer.name} onChange={e => setCustomer({ ...customer, name: e.target.value })} className="w-full border rounded-lg p-2" required disabled={idVerified} />
+                <input placeholder="Phone" value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} className="w-full border rounded-lg p-2" required disabled={idVerified} />
+                <input placeholder="Email" type="email" value={customer.email} onChange={e => setCustomer({ ...customer, email: e.target.value })} className="w-full border rounded-lg p-2" required disabled={idVerified} />
                 <select value={customer.delivery_option} onChange={e => setCustomer({ ...customer, delivery_option: e.target.value })} className="w-full border rounded-lg p-2">
                   <option value="pickup">Pickup</option>
                   <option value="delivery">Delivery</option>

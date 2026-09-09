@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Image from 'next/image';
@@ -18,12 +18,17 @@ export default function ActivitiesPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { addActivity } = useCart();
 
+  // Ref to prevent duplicate entrance addition
+  const entranceAddedRef = useRef(false);
+
+  // Fetch branches for sidebar
   useEffect(() => {
     api.get('/rooms/branches')
       .then(res => setBranches(res.data))
       .catch(() => {});
   }, []);
 
+  // Fetch activities and branch name
   useEffect(() => {
     if (!branchId) return;
     const fetchData = async () => {
@@ -49,11 +54,49 @@ export default function ActivitiesPage() {
     fetchData();
   }, [branchId]);
 
+  // Auto‑add entrance fee only once per branch visit
+  useEffect(() => {
+    if (router.query.entrance === '1' && branchId && !entranceAddedRef.current) {
+      const currentBranch = branches.find(b => b.id == branchId);
+      if (currentBranch) {
+        const entranceActivity = {
+          id: `entrance-${branchId}`,
+          name: `Entrance Fee - ${currentBranch.name}`,
+          price: currentBranch.entrance_fee || 500,
+          quantity: 1,
+          type: 'entrance',
+        };
+        addActivity(entranceActivity);
+        entranceAddedRef.current = true;
+        // Remove the query parameter to prevent re‑adding on refresh
+        router.replace(`/activities/${branchId}`, undefined, { shallow: true });
+      }
+    }
+  }, [branchId, router.query.entrance, branches]);
+
   return (
     <>
       <Head>
-        <title>{branchName ? `${branchName} Activities` : 'Activities'} – IJA Resorts</title>
+        <title>{branchName ? `${branchName} Activities – IJA Resorts` : 'Activities – IJA Resorts'}</title>
         <meta name="description" content={`Explore activities and experiences at ${branchName || 'our resorts'}.`} />
+        {/* JSON-LD structured data for SEO */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'TouristAttraction',
+              name: branchName ? `${branchName} – IJA Resorts` : 'IJA Resorts Activities',
+              description: `Explore activities and experiences at ${branchName || 'our luxury eco-tourism resorts in Ethiopia'}.`,
+              url: `https://booking.ijadevelopers.com/activities/${branchId || ''}`,
+              provider: {
+                '@type': 'Organization',
+                name: 'IJA Developers',
+                url: 'https://booking.ijadevelopers.com',
+              },
+            }),
+          }}
+        />
       </Head>
 
       <div className="min-h-screen bg-gray-50 flex">
@@ -99,6 +142,15 @@ export default function ActivitiesPage() {
           </h1>
           <p className="text-gray-600 mb-8">Add exciting experiences to your stay.</p>
 
+          {/* Entrance fee auto‑added notification */}
+          {router.query.entrance === '1' && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
+              <p className="text-green-700 text-sm">
+                ✅ Entrance fee has been added to your cart. You can now add activities below.
+              </p>
+            </div>
+          )}
+
           {loading ? (
             <div className="flex justify-center py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-900"></div>
@@ -142,6 +194,8 @@ function ActivityCard({ activity, onAdd }) {
             src={getImageUrl(activity.image_urls[currentImage])}
             alt={activity.name}
             fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            loading="lazy"
             className="object-cover"
             unoptimized
           />

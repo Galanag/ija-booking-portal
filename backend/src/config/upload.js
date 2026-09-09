@@ -1,5 +1,6 @@
 const multer = require('multer');
 const path = require('path');
+const { v4: uuidv4 } = require('uuid');
 
 // Set storage engine
 const storage = multer.diskStorage({
@@ -7,12 +8,13 @@ const storage = multer.diskStorage({
     cb(null, path.join(__dirname, '..', '..', 'uploads'));
   },
   filename: function (req, file, cb) {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
+    // Rename to UUID to prevent path traversal and predictability
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, uuidv4() + ext);
   }
 });
 
-// Check file type
+// Check file type (MIME + extension)
 function checkFileType(file, cb) {
   const filetypes = /jpeg|jpg|png|gif|webp/;
   const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
@@ -20,7 +22,7 @@ function checkFileType(file, cb) {
   if (mimetype && extname) {
     return cb(null, true);
   } else {
-    cb('Error: Images only!');
+    cb(new Error('Images only!'));
   }
 }
 

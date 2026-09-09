@@ -67,15 +67,7 @@ export default function Home() {
 
   // ✅ Entrance‑only booking helper
   const addEntranceOnly = (branch) => {
-    const entranceActivity = {
-      id: `entrance-${branch.id}`,
-      name: `Entrance Fee - ${branch.name}`,
-      price: branch.entrance_fee || 500,   // use branch entrance_fee if exists, else 500 ETB
-      quantity: 1,
-      type: 'entrance',
-    };
-    addActivity(entranceActivity);
-    router.push('/checkout');
+    router.push(`/activities/${branch.id}?entrance=1`);
   };
 
   return (
@@ -193,16 +185,10 @@ export default function Home() {
                     <p className="text-gray-600 text-sm leading-relaxed line-clamp-3">{branch.description}</p>
                     <div className="mt-4 flex gap-2">
                       <a
-                        href={`/booking/${branch.id}`}
+                        href={`/booking?branchId=${branch.id}`}
                         className="flex-1 text-center bg-brand-primary text-white px-3 py-2 rounded-lg text-sm hover:bg-brand-dark transition"
                       >
                         Book Now
-                      </a>
-                      <a
-                        href={`/activities/${branch.id}`}
-                        className="flex-1 text-center bg-brand-light text-black px-3 py-2 rounded-lg text-sm hover:bg-green-600 transition"
-                      >
-                        Activities
                       </a>
                       <button
                         onClick={() => addEntranceOnly(branch)}
@@ -286,13 +272,13 @@ export default function Home() {
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
         .stars {
-          background: transparent url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="white" opacity="0.5"/><circle cx="20" cy="80" r="0.5" fill="white" opacity="0.7"/><circle cx="80" cy="20" r="0.8" fill="white" opacity="0.6"/><circle cx="10" cy="40" r="0.4" fill="white" opacity="0.4"/><circle cx="90" cy="70" r="0.6" fill="white" opacity="0.5"/></svg>') repeat;
-          animation: moveStars 200s linear infinite;
-        }
-        @keyframes moveStars {
-          0% { background-position: 0 0; }
-          100% { background-position: 1000px 500px; }
-        }
+  background: transparent url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="3" fill="white" opacity="0.7"/><circle cx="20" cy="80" r="2" fill="white" opacity="0.9"/><circle cx="80" cy="20" r="2.5" fill="white" opacity="0.8"/><circle cx="10" cy="40" r="1.5" fill="white" opacity="0.6"/><circle cx="90" cy="70" r="2" fill="white" opacity="0.7"/></svg>') repeat;
+  animation: moveStars 200s linear infinite;
+}
+@keyframes moveStars {
+  0% { background-position: 0 0; }
+  100% { background-position: 1000px 500px; }
+}
       `}</style>
     </>
   );

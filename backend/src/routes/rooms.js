@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const roomController = require('../controllers/roomController');
+const db = require('../config/db');
 
 // Public routes
 router.get('/availability', roomController.getAvailability);

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import api from '../../lib/api';
 import AdminLayout from '../../components/AdminLayout';
+import { getImageUrl } from '../../lib/utils';
 
 export default function AdminFood() {
   const router = useRouter();
@@ -23,6 +24,9 @@ export default function AdminFood() {
   const [itemPrice, setItemPrice] = useState('');
   const [itemCat, setItemCat] = useState('');
   const [itemAvail, setItemAvail] = useState(true);
+  const [itemImageFile, setItemImageFile] = useState(null);
+  const [itemImagePreview, setItemImagePreview] = useState(null);
+  const [existingItemImage, setExistingItemImage] = useState(null);
 
   useEffect(() => {
     const tok = localStorage.getItem('token');
@@ -69,28 +73,47 @@ export default function AdminFood() {
     }
   };
 
+  const handleItemImageChange = (e) => {
+    const file = e.target.files[0];
+    setItemImageFile(file);
+    if (file) setItemImagePreview(URL.createObjectURL(file));
+    else setItemImagePreview(null);
+  };
+
   const handleCreateItem = async () => {
-    await api.post('/food/items', {
-      category_id: itemCat,
-      name: itemName,
-      description: itemDesc,
-      price: parseFloat(itemPrice),
-      is_available: itemAvail
-    }, { headers: { Authorization: `Bearer ${token}` } });
+    const formData = new FormData();
+    formData.append('category_id', itemCat);
+    formData.append('name', itemName);
+    formData.append('description', itemDesc);
+    formData.append('price', parseFloat(itemPrice));
+    formData.append('is_available', itemAvail ? 1 : 0);
+    if (itemImageFile) formData.append('image', itemImageFile);
+
+    await api.post('/food/items', formData, {
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' }
+    });
     setShowItemForm(false);
     setItemName(''); setItemDesc(''); setItemPrice(''); setItemCat('');
+    setItemImageFile(null); setItemImagePreview(null);
     loadData(token);
   };
 
   const handleUpdateItem = async (id) => {
-    await api.put(`/food/items/${id}`, {
-      name: itemName,
-      description: itemDesc,
-      price: parseFloat(itemPrice),
-      is_available: itemAvail,
-      category_id: itemCat
-    }, { headers: { Authorization: `Bearer ${token}` } });
+    const formData = new FormData();
+    formData.append('category_id', itemCat);
+    formData.append('name', itemName);
+    formData.append('description', itemDesc);
+    formData.append('price', parseFloat(itemPrice));
+    formData.append('is_available', itemAvail ? 1 : 0);
+    if (itemImageFile) formData.append('image', itemImageFile);
+    else if (existingItemImage) formData.append('existing_image_url', existingItemImage);
+
+    await api.put(`/food/items/${id}`, formData, {
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' }
+    });
     setEditingItem(null);
+    setShowItemForm(false);
+    setItemImageFile(null); setItemImagePreview(null); setExistingItemImage(null);
     loadData(token);
   };
 
@@ -110,16 +133,13 @@ export default function AdminFood() {
     <AdminLayout>
       <h1 className="text-3xl font-bold text-gray-800 mb-6">Food Management</h1>
 
-      {/* Branch Tabs */}
       <div className="flex flex-wrap gap-2 mb-6">
         {branches.map(branch => (
           <button
             key={branch.id}
             onClick={() => setSelectedBranch(branch.id)}
             className={`px-4 py-2 rounded-full text-sm font-medium transition ${
-              selectedBranch === branch.id
-                ? 'bg-brand-primary text-white shadow'
-                : 'bg-white text-gray-700 border hover:bg-gray-50'
+              selectedBranch === branch.id ? 'bg-brand-primary text-white shadow' : 'bg-white text-gray-700 border hover:bg-gray-50'
             }`}
           >
             {branch.name}
@@ -171,10 +191,10 @@ export default function AdminFood() {
           <div className="bg-white p-6 rounded-xl shadow">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">Items</h2>
-              <button onClick={() => setShowItemForm(!showItemForm)} className="bg-brand-primary text-white px-4 py-2 rounded-lg">+ Add Item</button>
+              <button onClick={() => { setShowItemForm(!showItemForm); setEditingItem(null); setItemImageFile(null); setItemImagePreview(null); setExistingItemImage(null); }} className="bg-brand-primary text-white px-4 py-2 rounded-lg">+ Add Item</button>
             </div>
             {showItemForm && (
-              <div className="flex flex-wrap gap-2 mb-4">
+              <div className="flex flex-wrap gap-2 mb-4 items-end">
                 <select value={itemCat} onChange={e => setItemCat(e.target.value)} className="border rounded p-2">
                   <option value="">Select Category</option>
                   {categories.filter(c => c.branch_id == selectedBranch).map(c => <option key={c.id} value={c.id}>{c.category_name}</option>)}
@@ -183,41 +203,32 @@ export default function AdminFood() {
                 <input placeholder="Description" value={itemDesc} onChange={e => setItemDesc(e.target.value)} className="border rounded p-2" />
                 <input placeholder="Price" type="number" step="0.01" value={itemPrice} onChange={e => setItemPrice(e.target.value)} className="border rounded p-2 w-24" />
                 <label className="flex items-center gap-1"><input type="checkbox" checked={itemAvail} onChange={e => setItemAvail(e.target.checked)} /> Available</label>
-                <button onClick={handleCreateItem} className="bg-green-600 text-white px-4 py-2 rounded-lg">Save</button>
+                <div>
+                  <label className="block text-xs text-gray-500">Image</label>
+                  <input type="file" onChange={handleItemImageChange} className="border rounded p-1 text-sm" accept="image/*" />
+                  {itemImagePreview && <img src={itemImagePreview} className="h-10 w-10 object-cover rounded mt-1" />}
+                  {editingItem && !itemImagePreview && existingItemImage && <img src={getImageUrl(existingItemImage)} className="h-10 w-10 object-cover rounded mt-1" />}
+                </div>
+                <button onClick={editingItem ? () => handleUpdateItem(editingItem.id) : handleCreateItem} className="bg-green-600 text-white px-4 py-2 rounded-lg">
+                  {editingItem ? 'Update' : 'Save'}
+                </button>
+                <button onClick={() => { setShowItemForm(false); setEditingItem(null); }} className="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg">Cancel</button>
               </div>
             )}
             <table className="min-w-full">
-              <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Available</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Image</th><th>Available</th><th>Actions</th></tr></thead>
               <tbody>
                 {items.filter(item => categories.find(c => c.id === item.category_id)?.branch_id == selectedBranch).map(item => (
                   <tr key={item.id} className="border-t">
-                    {editingItem === item.id ? (
-                      <>
-                        <td><input value={itemName} onChange={e => setItemName(e.target.value)} className="border p-1" /></td>
-                        <td>
-                          <select value={itemCat} onChange={e => setItemCat(e.target.value)}>
-                            {categories.filter(c => c.branch_id == selectedBranch).map(c => <option key={c.id} value={c.id}>{c.category_name}</option>)}
-                          </select>
-                        </td>
-                        <td><input type="number" step="0.01" value={itemPrice} onChange={e => setItemPrice(e.target.value)} className="w-20 border p-1" /></td>
-                        <td><input type="checkbox" checked={itemAvail} onChange={e => setItemAvail(e.target.checked)} /></td>
-                        <td>
-                          <button onClick={() => handleUpdateItem(item.id)} className="text-green-600 mr-2">✓</button>
-                          <button onClick={() => setEditingItem(null)} className="text-red-600">✕</button>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>{item.name}</td>
-                        <td>{categories.find(c => c.id === item.category_id)?.category_name || item.category_id}</td>
-                        <td>${item.price}</td>
-                        <td>{item.is_available ? 'Yes' : 'No'}</td>
-                        <td>
-                          <button onClick={() => { setEditingItem(item.id); setItemName(item.name); setItemDesc(item.description); setItemPrice(item.price); setItemCat(item.category_id); setItemAvail(Boolean(item.is_available)); }} className="text-blue-600 mr-2">Edit</button>
-                          <button onClick={() => handleDeleteItem(item.id)} className="text-red-600">Del</button>
-                        </td>
-                      </>
-                    )}
+                    <td>{item.name}</td>
+                    <td>{categories.find(c => c.id === item.category_id)?.category_name || item.category_id}</td>
+                    <td>${item.price}</td>
+                    <td>{item.image_url ? <img src={getImageUrl(item.image_url)} className="h-8 w-8 object-cover rounded" /> : 'No image'}</td>
+                    <td>{item.is_available ? 'Yes' : 'No'}</td>
+                    <td>
+                      <button onClick={() => { setEditingItem(item); setItemName(item.name); setItemDesc(item.description); setItemPrice(item.price); setItemCat(item.category_id); setItemAvail(Boolean(item.is_available)); setExistingItemImage(item.image_url); setItemImagePreview(null); setItemImageFile(null); setShowItemForm(true); }} className="text-blue-600 mr-2">Edit</button>
+                      <button onClick={() => handleDeleteItem(item.id)} className="text-red-600">Del</button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -249,18 +260,10 @@ export default function AdminFood() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
-                  {order.status === 'pending' && (
-                    <button onClick={() => updateOrderStatus(order.id, 'preparing')} className="bg-yellow-500 text-white px-3 py-1 rounded">Start Preparing</button>
-                  )}
-                  {order.status === 'preparing' && (
-                    <button onClick={() => updateOrderStatus(order.id, 'ready')} className="bg-green-600 text-white px-3 py-1 rounded">Mark Ready</button>
-                  )}
-                  {order.status === 'ready' && (
-                    <button onClick={() => updateOrderStatus(order.id, 'delivered')} className="bg-blue-600 text-white px-3 py-1 rounded">Delivered</button>
-                  )}
-                  {order.status !== 'cancelled' && order.status !== 'delivered' && (
-                    <button onClick={() => updateOrderStatus(order.id, 'cancelled')} className="bg-red-600 text-white px-3 py-1 rounded">Cancel</button>
-                  )}
+                  {order.status === 'pending' && <button onClick={() => updateOrderStatus(order.id, 'preparing')} className="bg-yellow-500 text-white px-3 py-1 rounded">Start Preparing</button>}
+                  {order.status === 'preparing' && <button onClick={() => updateOrderStatus(order.id, 'ready')} className="bg-green-600 text-white px-3 py-1 rounded">Mark Ready</button>}
+                  {order.status === 'ready' && <button onClick={() => updateOrderStatus(order.id, 'delivered')} className="bg-blue-600 text-white px-3 py-1 rounded">Delivered</button>}
+                  {order.status !== 'cancelled' && order.status !== 'delivered' && <button onClick={() => updateOrderStatus(order.id, 'cancelled')} className="bg-red-600 text-white px-3 py-1 rounded">Cancel</button>}
                 </div>
               </div>
             </div>

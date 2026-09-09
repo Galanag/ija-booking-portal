@@ -27,7 +27,11 @@ exports.getRoomTypesByBranch = async (req, res) => {
       'SELECT * FROM room_types WHERE branch_id = ? AND is_active = 1',
       [branchId]
     );
-    res.json(types);
+    const result = types.map(rt => ({
+      ...rt,
+      image_urls: rt.image_urls ? (typeof rt.image_urls === 'string' ? JSON.parse(rt.image_urls) : rt.image_urls) : [],
+    }));
+    res.json(result);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
   }

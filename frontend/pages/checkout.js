@@ -17,6 +17,12 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // ---- Promo code state (Phase 1) ----
+  const [promoInput, setPromoInput] = useState('');
+  const [promoApplied, setPromoApplied] = useState(null); // { code, discountAmount }
+  const [promoError, setPromoError] = useState('');
+  const [promoChecking, setPromoChecking] = useState(false);
+
   // Calculate totals
   let roomCost = 0;
   let nights = 0;
@@ -35,6 +41,38 @@ export default function Checkout() {
     0
   );
   const grandTotal = roomCost + activitiesCost;
+  const discountAmount = promoApplied ? promoApplied.discountAmount : 0;
+  const finalTotal = Math.max(0, grandTotal - discountAmount);
+
+  // Validate & apply a promo code against the current cart total
+  const applyPromo = async () => {
+    const code = promoInput.trim();
+    if (!code) return;
+    setPromoChecking(true);
+    setPromoError('');
+    try {
+      const res = await api.get('/promo/validate', {
+        params: { code, cartTotal: grandTotal },
+      });
+      if (res.data.valid) {
+        setPromoApplied({ code: res.data.code, discountAmount: Number(res.data.discountAmount) });
+      } else {
+        setPromoApplied(null);
+        setPromoError(res.data.message || 'Invalid promo code');
+      }
+    } catch (err) {
+      setPromoApplied(null);
+      setPromoError(err.response?.data?.message || 'Failed to validate promo code');
+    } finally {
+      setPromoChecking(false);
+    }
+  };
+
+  const removePromo = () => {
+    setPromoApplied(null);
+    setPromoError('');
+    setPromoInput('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -46,6 +84,18 @@ export default function Checkout() {
       setError('Your cart is empty');
       return;
     }
+
+    // Block checkout if no room/entrance/package is present
+    const hasRealRooms = roomSelections.length > 0;
+    const hasEntranceOrPackage = cartItems.some(item =>
+      item.type === 'entrance' || item.type === 'package' ||
+      (typeof item.id === 'string' && (item.id.startsWith('entrance-') || item.id.startsWith('pkg-')))
+    );
+    if (!hasRealRooms && !hasEntranceOrPackage) {
+      setError('Please add a room or an entrance fee before checking out.');
+      return;
+    }
+
     setLoading(true);
     setError('');
     try {
@@ -65,6 +115,7 @@ export default function Checkout() {
         check_in: roomSelections[0]?.checkIn || null,
         check_out: roomSelections[0]?.checkOut || null,
         booking_type: paymentMethod === 'bank' ? 'bank' : 'order_only',
+        promoCode: promoApplied ? promoApplied.code : undefined,
         rooms: roomsPayload,
         activities: cartItems.map((item) => ({
           id: item.id,
@@ -72,7 +123,7 @@ export default function Checkout() {
         })),
       };
 
-      // If a package deposit exists and only a package is in cart, use its total
+      // Read package deposit / note if any
       const packageDeposit = JSON.parse(
         localStorage.getItem('packageDeposit') || '{}'
       );
@@ -91,11 +142,13 @@ export default function Checkout() {
       const res = await api.post('/bookings', bookingData);
       const bookingId = res.data.id;
       const orderId = res.data.order_id;
+      // The backend re-validates the promo and returns the authoritative total
+      const backendTotal = Number(res.data.total_amount) || finalTotal;
 
       if (paymentMethod === 'chapa') {
         const payRes = await api.post('/payment/initiate', {
           booking_id: bookingId,
-          amount: grandTotal > 0 ? grandTotal : packageDeposit.estimatedTotal || 0,
+          amount: backendTotal > 0 ? backendTotal : packageDeposit.estimatedTotal || 0,
           email: email,
           first_name: name.split(' ')[0],
           last_name: name.split(' ').slice(1).join(' '),
@@ -145,36 +198,70 @@ export default function Checkout() {
 
           <div className="bg-white rounded-xl shadow-md p-6 mb-6">
             <h2 className="text-xl font-semibold mb-4">Order Summary</h2>
-            {roomSelections.map((room, idx) => (
-              <div key={idx} className="flex justify-between border-b pb-2 mb-2">
+
+            {roomSelections.length === 0 && cartItems.length === 0 && (
+              <p className="text-gray-500">Your cart is empty.</p>
+            )}
+
+            {/* Room line items */}
+            {roomSelections.map((room, idx) => {
+              const roomNights = Math.max(1, Math.ceil(
+                (new Date(room.checkOut) - new Date(room.checkIn)) / (1000 * 60 * 60 * 24)
+              ));
+              return (
+                <div key={idx} className="flex justify-between border-b pb-2 mb-2">
+                  <div>
+                    <p className="font-medium">
+                      {room.branchName || 'Resort'} – {room.typeName || 'Room'} × {room.quantity}
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      {room.checkIn} → {room.checkOut} ({roomNights} night{roomNights > 1 ? 's' : ''})
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {formatPrice(room.pricePerNight)} / night × {roomNights} × {room.quantity}
+                    </p>
+                    {room.guestNames?.length > 0 && (
+                      <p className="text-xs text-gray-500">
+                        Guests: {room.guestNames.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                  <span className="font-medium whitespace-nowrap">
+                    {formatPrice(room.pricePerNight * roomNights * room.quantity)}
+                  </span>
+                </div>
+              );
+            })}
+
+            {/* Activity / entrance / package line items */}
+            {cartItems.map((item) => (
+              <div key={`${item.type}-${item.id}`} className="flex justify-between border-b pb-2 mb-2">
                 <div>
                   <p className="font-medium">
-                    Room {room.roomTypeId} × {room.quantity}
+                    {item.name} <span className="text-xs uppercase text-gray-400">({item.type})</span> × {item.quantity}
                   </p>
-                  <p className="text-sm text-gray-500">
-                    {room.checkIn} → {room.checkOut} ({nights} night
-                    {nights > 1 ? 's' : ''})
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    Guests: {room.guestNames?.join(', ') || 'N/A'}
-                  </p>
+                  <p className="text-xs text-gray-500">{formatPrice(item.price)} each</p>
                 </div>
-                <span>
-                  {formatPrice(room.pricePerNight * nights * room.quantity)}
+                <span className="font-medium whitespace-nowrap">
+                  {formatPrice(item.price * item.quantity)}
                 </span>
               </div>
             ))}
-            {cartItems.map((item) => (
-              <div key={item.id} className="flex justify-between border-b pb-2 mb-2">
-                <p>
-                  {item.name} × {item.quantity}
-                </p>
-                <span>{formatPrice(item.price * item.quantity)}</span>
+
+            {/* Totals */}
+            <div className="flex justify-between text-sm mt-3">
+              <span>Subtotal</span>
+              <span>{formatPrice(grandTotal)}</span>
+            </div>
+            {discountAmount > 0 && promoApplied && (
+              <div className="flex justify-between text-sm text-green-700">
+                <span>Promo discount ({promoApplied.code})</span>
+                <span>−{formatPrice(discountAmount)}</span>
               </div>
-            ))}
+            )}
             <div className="flex justify-between font-bold text-lg mt-2">
               <span>Total</span>
-              <span>{formatPrice(grandTotal)}</span>
+              <span>{formatPrice(finalTotal)}</span>
             </div>
           </div>
 
@@ -204,6 +291,44 @@ export default function Checkout() {
               required
               className="w-full border rounded-lg p-2"
             />
+
+            {/* Promo code (Phase 1) */}
+            <div>
+              <label className="block mb-1 font-medium">Promo Code</label>
+              {promoApplied ? (
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 bg-green-50 border border-green-200 rounded-lg p-2 text-green-800 text-sm">
+                    ✓ {promoApplied.code} applied (−{formatPrice(promoApplied.discountAmount)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removePromo}
+                    className="text-red-500 text-sm hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Enter promo code"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value)}
+                    className="flex-1 border rounded-lg p-2"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyPromo}
+                    disabled={promoChecking || !promoInput.trim()}
+                    className="bg-blue-900 text-white px-4 py-2 rounded-lg hover:bg-blue-800 disabled:opacity-50 text-sm"
+                  >
+                    {promoChecking ? 'Checking…' : 'Apply'}
+                  </button>
+                </div>
+              )}
+              {promoError && <p className="text-red-500 text-xs mt-1">{promoError}</p>}
+            </div>
 
             <div>
               <label className="block mb-1 font-medium">Payment Method</label>
@@ -236,7 +361,7 @@ export default function Checkout() {
               disabled={loading}
               className="w-full bg-blue-900 text-white py-3 rounded-lg hover:bg-blue-800 disabled:opacity-50"
             >
-              {loading ? 'Processing...' : `Pay ${formatPrice(grandTotal)}`}
+              {loading ? 'Processing...' : `Pay ${formatPrice(finalTotal)}`}
             </button>
           </form>
         </div>

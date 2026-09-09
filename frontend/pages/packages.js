@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { FiUsers, FiDollarSign, FiX, FiInfo, FiCheck } from 'react-icons/fi';
+import { FiUsers, FiDollarSign, FiX, FiInfo, FiCheck, FiMapPin } from 'react-icons/fi';
 import { BiChevronDown } from 'react-icons/bi';
 import { motion } from 'framer-motion';
 import api from '../lib/api';
 import { getImageUrl } from '../lib/utils';
-import { useCart } from '../lib/cart';   // ✅ import cart
+import { useCart } from '../lib/cart';
 
 export default function PackagesPage() {
   const router = useRouter();
@@ -24,7 +24,7 @@ export default function PackagesPage() {
   const [customIncluded, setCustomIncluded] = useState([]);
   const [customExcluded, setCustomExcluded] = useState([]);
 
-  const { addActivity } = useCart();   // ✅ cart hook
+  const { addActivity } = useCart();
 
   useEffect(() => {
     api.get('/rooms/branches').then(res => setBranches(res.data)).catch(() => {});
@@ -69,7 +69,6 @@ export default function PackagesPage() {
 
   const handleBook = () => {
     if (currentPkg) {
-      // Add package as a cart item (type: package)
       const packageCartItem = {
         id: 'pkg-' + currentPkg.id,
         name: currentPkg.name,
@@ -81,7 +80,7 @@ export default function PackagesPage() {
         note: customerNote,
         discountPercent: currentPkg.discount_percent || 0,
       };
-      addActivity(packageCartItem);   // ✅ goes to floating cart
+      addActivity(packageCartItem);
 
       localStorage.setItem('packageDeposit', JSON.stringify({
         percent: depositPercent,
@@ -99,7 +98,7 @@ export default function PackagesPage() {
     <>
       <Head>
         <title>Package Selection – IJA Resorts</title>
-        <meta name="description" content="Choose your perfect group package to Ethiopia's finest eco‑tourism destinations." />
+        <meta name="description" content="Choose your perfect group package to Ethiopia's finest eco-tourism destinations." />
       </Head>
 
       {/* Hero */}
@@ -113,7 +112,7 @@ export default function PackagesPage() {
           <motion.h1 initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} className="text-5xl md:text-7xl font-extrabold mb-4">
             Discover Our <span className="text-brand-gold">Packages</span>
           </motion.h1>
-          <motion.p initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} className="text-xl md:text-2xl max-w-2xl">
+          <motion.p initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} className="text-xl md:text-2xl max-w-2xl text-gray-200">
             Unforgettable group experiences at Ethiopia's most beautiful destinations.
           </motion.p>
         </div>
@@ -124,7 +123,11 @@ export default function PackagesPage() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
           <h2 className="text-3xl font-bold text-gray-800 mb-4 md:mb-0">Choose Your Destination</h2>
           <div className="relative inline-block w-72">
-            <select value={selectedBranch} onChange={handleBranchChange} className="block w-full bg-white border border-gray-300 rounded-lg py-3 px-4 pr-10 appearance-none focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent text-lg text-brand-primary">
+            <select
+              value={selectedBranch}
+              onChange={handleBranchChange}
+              className="block w-full bg-white border border-gray-300 rounded-lg py-3 px-4 pr-10 appearance-none focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent text-lg text-brand-primary"
+            >
               <option value="all">All Destinations</option>
               {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -138,12 +141,30 @@ export default function PackagesPage() {
           <p className="text-center text-gray-500 py-12">No packages available for this destination.</p>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Package List */}
             <div className="space-y-4">
               {packages.map(pkg => (
-                <div key={pkg.id} onClick={() => setSelectedPackage(pkg)} className={`cursor-pointer bg-white rounded-xl shadow-md p-4 flex gap-4 items-center transition ${selectedPackage?.id === pkg.id ? 'ring-2 ring-brand-primary' : 'hover:shadow-lg'}`}>
-                  {pkg.image_url && <img src={getImageUrl(pkg.image_url)} alt={pkg.name} className="w-20 h-20 object-cover rounded-lg" />}
-                  <div>
-                    <h3 className="font-semibold text-lg">{pkg.name}</h3>
+                <div
+                  key={pkg.id}
+                  onClick={() => setSelectedPackage(pkg)}
+                  className={`cursor-pointer bg-white rounded-xl shadow-md p-4 flex gap-4 items-center transition ${
+                    selectedPackage?.id === pkg.id ? 'ring-2 ring-brand-primary' : 'hover:shadow-lg'
+                  }`}
+                >
+                  {/* Use first image from image_urls array, fallback to image_url */}
+                  {((pkg.image_urls && pkg.image_urls.length > 0) || pkg.image_url) ? (
+                    <img
+                      src={getImageUrl((pkg.image_urls && pkg.image_urls.length > 0) ? pkg.image_urls[0] : pkg.image_url)}
+                      alt={pkg.name}
+                      className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-20 h-20 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400 flex-shrink-0">
+                      <FiMapPin className="text-2xl" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-lg truncate">{pkg.name}</h3>
                     <p className="text-sm text-gray-500">{pkg.times}</p>
                     <p className="text-brand-primary font-bold">
                       ETB {pkg.base_price_per_person?.toLocaleString()} / person
@@ -156,11 +177,47 @@ export default function PackagesPage() {
               ))}
             </div>
 
+            {/* Package Details & Booking Widget */}
             {selectedPackage && (
               <div className="bg-white rounded-xl shadow-lg p-6">
-                <h4 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2"><FiUsers className="text-brand-primary" /> Group Size</h4>
-                <input type="number" min="1" value={groupSize} onChange={(e) => setGroupSize(Number(e.target.value) || 1)} className="w-full border border-gray-300 rounded-lg p-3 text-lg focus:outline-none focus:ring-2 focus:ring-brand-primary" />
+                <h4 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <FiUsers className="text-brand-primary" /> Group Size
+                </h4>
+                <input
+                  type="number"
+                  min="1"
+                  value={groupSize}
+                  onChange={(e) => setGroupSize(Number(e.target.value) || 1)}
+                  className="w-full border border-gray-300 rounded-lg p-3 text-lg focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                />
 
+                {/* Description */}
+                {currentPkg.description && (
+                  <p className="text-gray-600 text-sm mt-3">{currentPkg.description}</p>
+                )}
+
+                {/* Image carousel (horizontal scroll) */}
+                {currentPkg.image_urls && currentPkg.image_urls.length > 0 && (
+                  <div className="flex overflow-x-auto gap-2 pb-2 mt-3">
+                    {currentPkg.image_urls.map((img, idx) => (
+                      <img
+                        key={idx}
+                        src={getImageUrl(img)}
+                        alt={`${currentPkg.name} image ${idx + 1}`}
+                        className="h-32 w-48 object-cover rounded-lg flex-shrink-0"
+                      />
+                    ))}
+                  </div>
+                )}
+                {!currentPkg.image_urls && currentPkg.image_url && (
+                  <img
+                    src={getImageUrl(currentPkg.image_url)}
+                    alt={currentPkg.name}
+                    className="h-32 w-full object-cover rounded-lg mt-3"
+                  />
+                )}
+
+                {/* Price Breakdown */}
                 <div className="mt-6 bg-gray-50 rounded-lg p-4">
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-gray-600">Estimated Total</span>
@@ -176,10 +233,23 @@ export default function PackagesPage() {
                     </p>
                   )}
                   <div className="mt-3 border-t pt-3">
-                    <label className="text-sm text-gray-600 flex items-center gap-1"><FiInfo /> Minimum deposit 25%</label>
-                    <input type="range" min="25" max="100" value={depositPercent} onChange={(e) => setDepositPercent(Number(e.target.value))} className="w-full mt-1" />
-                    <div className="flex justify-between text-xs text-gray-500"><span>25%</span><span>50%</span><span>100%</span></div>
-                    <p className="text-lg font-bold mt-2 text-brand-primary">Deposit: ETB {depositAmount.toLocaleString()}</p>
+                    <label className="text-sm text-gray-600 flex items-center gap-1">
+                      <FiInfo /> Minimum deposit 25%
+                    </label>
+                    <input
+                      type="range"
+                      min="25"
+                      max="100"
+                      value={depositPercent}
+                      onChange={(e) => setDepositPercent(Number(e.target.value))}
+                      className="w-full mt-1"
+                    />
+                    <div className="flex justify-between text-xs text-gray-500">
+                      <span>25%</span><span>50%</span><span>100%</span>
+                    </div>
+                    <p className="text-lg font-bold mt-2 text-brand-primary">
+                      Deposit: ETB {depositAmount.toLocaleString()}
+                    </p>
                   </div>
                 </div>
 
@@ -191,10 +261,15 @@ export default function PackagesPage() {
                     const isSelected = customIncluded.some(i => i.label === item.label);
                     return (
                       <label key={idx} className="flex items-center gap-2 py-1 cursor-pointer">
-                        <input type="checkbox" checked={isSelected} onChange={() => {
-                          if (isSelected) setCustomIncluded(customIncluded.filter(i => i.label !== item.label));
-                          else setCustomIncluded([...customIncluded, item]);
-                        }} className="text-brand-primary focus:ring-brand-primary rounded" />
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => {
+                            if (isSelected) setCustomIncluded(customIncluded.filter(i => i.label !== item.label));
+                            else setCustomIncluded([...customIncluded, item]);
+                          }}
+                          className="text-brand-primary focus:ring-brand-primary rounded"
+                        />
                         <span className="text-sm text-gray-700">{item.label}</span>
                         {item.price > 0 && <span className="text-xs text-gray-500">(+ETB {item.price}/person)</span>}
                       </label>
@@ -206,10 +281,15 @@ export default function PackagesPage() {
                     const isSelected = customExcluded.some(i => i.label === item.label);
                     return (
                       <label key={idx} className="flex items-center gap-2 py-1 cursor-pointer">
-                        <input type="checkbox" checked={isSelected} onChange={() => {
-                          if (isSelected) setCustomExcluded(customExcluded.filter(i => i.label !== item.label));
-                          else setCustomExcluded([...customExcluded, item]);
-                        }} className="text-brand-primary focus:ring-brand-primary rounded" />
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => {
+                            if (isSelected) setCustomExcluded(customExcluded.filter(i => i.label !== item.label));
+                            else setCustomExcluded([...customExcluded, item]);
+                          }}
+                          className="text-brand-primary focus:ring-brand-primary rounded"
+                        />
                         <span className="text-sm text-gray-700">{item.label}</span>
                         {item.price > 0 && <span className="text-xs text-gray-500">(+ETB {item.price}/person)</span>}
                       </label>
@@ -220,13 +300,24 @@ export default function PackagesPage() {
                 {/* Customer Note */}
                 <div className="mt-4">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Special Requests / Comments</label>
-                  <textarea value={customerNote} onChange={(e) => setCustomerNote(e.target.value)} rows="2" className="w-full border border-gray-300 rounded-lg p-2" placeholder="Any special requests or notes for the team..." />
+                  <textarea
+                    value={customerNote}
+                    onChange={(e) => setCustomerNote(e.target.value)}
+                    rows="2"
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    placeholder="Any special requests or notes for the team..."
+                  />
                 </div>
 
-                <button onClick={handleBook} className="w-full mt-6 bg-brand-primary text-white py-3 rounded-lg font-semibold hover:bg-brand-dark transition">
+                <button
+                  onClick={handleBook}
+                  className="w-full mt-6 bg-brand-primary text-white py-3 rounded-lg font-semibold hover:bg-brand-dark transition"
+                >
                   <FiDollarSign className="inline mr-2" /> Book with {depositPercent}% Deposit
                 </button>
-                <p className="text-xs text-gray-500 mt-2 text-center">* Final price will be confirmed after your order. You will be contacted by our team.</p>
+                <p className="text-xs text-gray-500 mt-2 text-center">
+                  * Final price will be confirmed after your order. You will be contacted by our team.
+                </p>
               </div>
             )}
           </div>
@@ -236,7 +327,10 @@ export default function PackagesPage() {
         {currentPkg && (
           <div className="mt-12 max-w-3xl mx-auto">
             <div className="border rounded-xl overflow-hidden">
-              <button onClick={() => setOpenAccordion(openAccordion === 'included' ? null : 'included')} className="w-full flex justify-between items-center px-6 py-4 bg-gray-50 hover:bg-gray-100 transition">
+              <button
+                onClick={() => setOpenAccordion(openAccordion === 'included' ? null : 'included')}
+                className="w-full flex justify-between items-center px-6 py-4 bg-gray-50 hover:bg-gray-100 transition"
+              >
                 <span className="text-lg font-medium text-gray-800">What's Included</span>
                 <BiChevronDown className={`transform transition ${openAccordion === 'included' ? 'rotate-180' : ''}`} />
               </button>
@@ -254,7 +348,10 @@ export default function PackagesPage() {
               )}
             </div>
             <div className="border rounded-xl overflow-hidden mt-2">
-              <button onClick={() => setOpenAccordion(openAccordion === 'excluded' ? null : 'excluded')} className="w-full flex justify-between items-center px-6 py-4 bg-gray-50 hover:bg-gray-100 transition">
+              <button
+                onClick={() => setOpenAccordion(openAccordion === 'excluded' ? null : 'excluded')}
+                className="w-full flex justify-between items-center px-6 py-4 bg-gray-50 hover:bg-gray-100 transition"
+              >
                 <span className="text-lg font-medium text-gray-800">What's Excluded</span>
                 <BiChevronDown className={`transform transition ${openAccordion === 'excluded' ? 'rotate-180' : ''}`} />
               </button>
@@ -277,7 +374,7 @@ export default function PackagesPage() {
 
       <style jsx>{`
         .stars {
-          background: transparent url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="white" opacity="0.5"/><circle cx="20" cy="80" r="0.5" fill="white" opacity="0.7"/><circle cx="80" cy="20" r="0.8" fill="white" opacity="0.6"/><circle cx="10" cy="40" r="0.4" fill="white" opacity="0.4"/><circle cx="90" cy="70" r="0.6" fill="white" opacity="0.5"/></svg>') repeat;
+          background: transparent url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="3" fill="white" opacity="0.7"/><circle cx="20" cy="80" r="2" fill="white" opacity="0.9"/><circle cx="80" cy="20" r="2.5" fill="white" opacity="0.8"/><circle cx="10" cy="40" r="1.5" fill="white" opacity="0.6"/><circle cx="90" cy="70" r="2" fill="white" opacity="0.7"/></svg>') repeat;
           animation: moveStars 200s linear infinite;
         }
         @keyframes moveStars {
