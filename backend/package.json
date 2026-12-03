@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
+    "migrate": "node scripts/run-migrations.js",
+    "seed": "node ../scripts/seed-menu-products.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

@@ -11,8 +11,8 @@ USE ija_booking;
 -- 1. Link bookings to user accounts (optional FK, null for guests)
 -- ------------------------------------------------------------
 ALTER TABLE bookings
-  ADD COLUMN IF NOT EXISTS user_id INT NULL AFTER id,
-  ADD COLUMN IF NOT EXISTS promo_code_id INT NULL AFTER user_id;
+  ADD COLUMN user_id INT NULL AFTER id,
+  ADD COLUMN promo_code_id INT NULL AFTER user_id;
 
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_promo_code ON bookings (promo_code_id);

@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
+export const apiUrl = (path) => `${API_BASE}/api${path.startsWith('/') ? path : '/' + path}`;
+
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api',
+  baseURL: API_BASE + '/api',
 });
 
 if (typeof window !== 'undefined') {

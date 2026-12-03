@@ -30,6 +30,7 @@ export default function AdminLayout({ children }) {
           <Link href="/admin/export" className={`block py-2 px-3 rounded ${isActive('/admin/export')}`}>Export</Link>
           <Link href="/admin/rooms" className={`block py-2 px-3 rounded ${isActive('/admin/rooms')}`}>Rooms</Link>
           <Link href="/admin/food" className={`block py-2 px-3 rounded ${isActive('/admin/food')}`}>Food</Link>
+          <Link href="/admin/menu" className={`block py-2 px-3 rounded ${isActive('/admin/menu')}`}>Menu</Link>
           <Link href="/admin/feedback" className={`block py-2 px-3 rounded ${isActive('/admin/feedback')}`}>Feedback</Link>
           <Link href="/admin/branches" className={`block py-2 px-3 rounded ${isActive('/admin/branches')}`}>Destinations</Link>
           <Link href="/admin/users" className={`block py-2 px-3 rounded ${isActive('/admin/users')}`}>Users</Link>
@@ -66,6 +67,7 @@ export default function AdminLayout({ children }) {
                 <Link href="/admin/export" className={`block py-2 px-3 rounded ${isActive('/admin/export')}`} onClick={() => setSidebarOpen(false)}>Export</Link>
                 <Link href="/admin/rooms" className={`block py-2 px-3 rounded ${isActive('/admin/rooms')}`} onClick={() => setSidebarOpen(false)}>Rooms</Link>
                 <Link href="/admin/food" className={`block py-2 px-3 rounded ${isActive('/admin/food')}`} onClick={() => setSidebarOpen(false)}>Food</Link>
+                <Link href="/admin/menu" className={`block py-2 px-3 rounded ${isActive('/admin/menu')}`} onClick={() => setSidebarOpen(false)}>Menu</Link>
                 <Link href="/admin/feedback" className={`block py-2 px-3 rounded ${isActive('/admin/feedback')}`} onClick={() => setSidebarOpen(false)}>Feedback</Link>
                 <Link href="/admin/branches" className={`block py-2 px-3 rounded ${isActive('/admin/branches')}`} onClick={() => setSidebarOpen(false)}>Destinations</Link>
                 <Link href="/admin/users" className={`block py-2 px-3 rounded ${isActive('/admin/users')}`} onClick={() => setSidebarOpen(false)}>Users</Link>

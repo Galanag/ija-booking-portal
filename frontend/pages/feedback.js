@@ -102,10 +102,10 @@ const INTERNATIONAL_COUNTRIES = [
 ];
 
 const RESORT_DESTINATIONS = [
-  { value: 'wanchi-dandi', label: 'Wanchi Dandi' },
-  { value: 'langano', label: 'Langano' },
-  { value: 'wabe-shabale', label: 'Wabe Shabale' },
-  { value: 'boku', label: 'Boku' },
+  { value: 'wanchi-dandi', label: 'Ija Wanchi Dandi Destination' },
+  { value: 'langano', label: 'Ija Langano Resort' },
+  { value: 'wabe-shabale', label: 'Ija Wabe Shebele Resort' },
+  { value: 'boku', label: 'Ija Boku Natural Steam' }
 ];
 
 const LIKED_OPTIONS = [

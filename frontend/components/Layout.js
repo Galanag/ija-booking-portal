@@ -25,7 +25,7 @@ export default function Layout({ children }) {
             <div className="hidden md:flex space-x-6 items-center">
               <Link href="/" className="hover:text-brand-gold transition">Home</Link>
               <Link href="/activities" className="hover:text-brand-gold transition">Activities</Link>
-              <Link href="/food" className="hover:text-brand-gold transition">Food</Link>
+              <Link href="/menu" className="hover:text-brand-gold transition">Menu</Link>
               <Link href="/packages" className="hover:text-brand-gold transition">Packages</Link>
               <Link href="/my-bookings" className="hover:text-brand-gold transition">My Stays</Link>
               <Link href="/feedback" className="hover:text-brand-gold transition">Feedback</Link>
@@ -59,7 +59,7 @@ export default function Layout({ children }) {
             <div className="md:hidden pb-4 space-y-2">
               <Link href="/" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>Home</Link>
               <Link href="/activities" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>Activities</Link>
-              <Link href="/food" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>Food</Link>
+              <Link href="/menu" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>Menu</Link>
               <Link href="/packages" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>Packages</Link>
               <Link href="/my-bookings" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>My Stays</Link>
               <Link href="/feedback" className="block py-2 px-3 rounded hover:bg-brand-dark" onClick={() => setMobileOpen(false)}>Feedback</Link>

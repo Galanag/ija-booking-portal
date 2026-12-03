@@ -113,3 +113,40 @@ exports.createUserValidator = [
   body('role').isIn(['super_admin','head_office','branch_manager','room_manager','receptionist','marketing']).withMessage('Invalid role'),
   validate,
 ];
+
+// ---------- Menu (DB-backed) ----------
+exports.createMenuValidator = [
+  body('name').isString().trim().notEmpty().withMessage('Name is required').isLength({ max: 200 }).withMessage('Name must be at most 200 chars'),
+  body('code').optional({ values: 'falsy' }).isString().trim().isLength({ max: 64 }).withMessage('Code must be at most 64 chars'),
+  body('branch').isIn(['langano','shabale']).withMessage('Branch must be langano or shabale'),
+  body('parent_category').isIn(['Food','Beverage','Other']).withMessage('Invalid parent category'),
+  body('category').isString().trim().notEmpty().withMessage('Category is required').isLength({ max: 120 }).withMessage('Category must be at most 120 chars'),
+  body('price').isFloat({ min: 0 }).withMessage('Price must be a positive number'),
+  body('uom').optional({ values: 'falsy' }).isString().isLength({ max: 32 }).withMessage('UOM must be at most 32 chars'),
+  body('description').optional({ values: 'falsy' }).isString().isLength({ max: 5000 }).withMessage('Description too long'),
+  body('base_price').optional({ values: 'falsy' }).isFloat({ min: 0 }).withMessage('Base price must be a positive number'),
+  body('sort_order').optional({ values: 'falsy' }).isInt({ min: 0 }).withMessage('Sort order must be a non-negative integer'),
+  body('is_active').optional().isBoolean().withMessage('is_active must be a boolean'),
+  validate,
+];
+
+exports.updateMenuValidator = [
+  body('name').optional({ values: 'falsy' }).isString().trim().notEmpty().withMessage('Name must not be empty').isLength({ max: 200 }).withMessage('Name must be at most 200 chars'),
+  body('code').optional({ values: 'falsy' }).isString().trim().isLength({ max: 64 }).withMessage('Code must be at most 64 chars'),
+  body('branch').optional({ values: 'falsy' }).isIn(['langano','shabale']).withMessage('Branch must be langano or shabale'),
+  body('parent_category').optional({ values: 'falsy' }).isIn(['Food','Beverage','Other']).withMessage('Invalid parent category'),
+  body('category').optional({ values: 'falsy' }).isString().trim().notEmpty().withMessage('Category must not be empty').isLength({ max: 120 }).withMessage('Category must be at most 120 chars'),
+  body('price').optional({ values: 'falsy' }).isFloat({ min: 0 }).withMessage('Price must be a positive number'),
+  body('uom').optional({ values: 'falsy' }).isString().isLength({ max: 32 }).withMessage('UOM must be at most 32 chars'),
+  body('description').optional({ values: 'falsy' }).isString().isLength({ max: 5000 }).withMessage('Description too long'),
+  body('base_price').optional({ values: 'falsy' }).isFloat({ min: 0 }).withMessage('Base price must be a positive number'),
+  body('sort_order').optional({ values: 'falsy' }).isInt({ min: 0 }).withMessage('Sort order must be a non-negative integer'),
+  body('is_active').optional().isBoolean().withMessage('is_active must be a boolean'),
+  validate,
+];
+
+exports.bulkMenuValidator = [
+  body('ids').isArray({ min: 1 }).withMessage('IDs array is required'),
+  body('is_active').isBoolean().withMessage('is_active must be a boolean'),
+  validate,
+];

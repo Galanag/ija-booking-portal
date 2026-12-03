@@ -106,6 +106,8 @@ app.use('/api/feedback', feedbackLimiter, require('./routes/feedback'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/admin/inventory', require('./routes/inventory'));
 app.use('/api/admin/export', require('./routes/export'));
+app.use('/api/admin/menu', require('./routes/menu'));
+app.use('/api/menu', require('./routes/publicMenu'));
 app.use('/api/payment', paymentLimiter, require('./routes/payment'));
 app.use('/api/activities', publicLimiter, require('./routes/activities'));
 app.use('/api/packages', publicLimiter, require('./routes/packages'));
@@ -115,6 +117,7 @@ app.use('/api/promo', publicLimiter, require('./routes/promo'));
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 // 404 handler
 app.use((req, res) => {

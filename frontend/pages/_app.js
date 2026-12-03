@@ -7,12 +7,10 @@ import FloatingCart from '../components/FloatingCart';
 import Head from 'next/head';
 
 function MyApp({ Component, pageProps }) {
-  // Register PWA service worker (client-side only)
+  // Unregister any stale service worker to avoid hydration mismatches
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
-        console.error('SW registration failed:', err);
-      });
+      navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
     }
   }, []);
 

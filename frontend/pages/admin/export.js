@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
-import api from '../../lib/api';
+import api, { apiUrl } from '../../lib/api';
 import AdminLayout from '../../components/AdminLayout';
 
 export default function AdminExport() {
@@ -24,7 +24,7 @@ export default function AdminExport() {
       if (type === 'revenue') params.append('groupBy', groupBy);
 
       const endpoint = type === 'bookings' ? '/admin/export/bookings' : '/admin/export/revenue';
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}${endpoint}?${params.toString()}`, {
+      const response = await fetch(`${apiUrl(endpoint)}?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const blob = await response.blob();

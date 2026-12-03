@@ -6,12 +6,12 @@ import { FiSearch, FiDownload, FiCheckCircle, FiXCircle, FiFilter, FiCalendar, F
 
 const DESTINATIONS = [
   { value: '', label: 'All Destinations' },
-  { value: 'wanchi-dandi', label: 'Wanchi Dandi' },
-  { value: 'langano', label: 'Langano' },
-  { value: 'wabe-shabale', label: 'Wabe Shabale' },
-  { value: 'boku', label: 'Boku' },
+  { value: 'wanchi-dandi', label: 'Ija Wanchi Dandi Destination' },
+  { value: 'langano', label: 'Ija Langano Resort' },
+  { value: 'wabe-shabale', label: 'Ija Wabe Shebele Resort' },
+  { value: 'boku', label: 'Ija Boku Natural Steam' }
 ];
-
+ 
 export default function AdminFeedback() {
   const router = useRouter();
   const [feedbacks, setFeedbacks] = useState([]);
