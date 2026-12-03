@@ -3,3 +3,7 @@ node_modules/
 uploads/
 *.log
 database_backup.sql
+
+# Ignore build artifacts
+.next/
+*.zip
