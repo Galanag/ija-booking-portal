@@ -1,7 +1,7 @@
 # ija-booking
 
 Access Database via:
-mysql -u ija_user -p'22441Ggaa1!' ija_booking
+
 
 
 How to integrate chatbot to other websites:
